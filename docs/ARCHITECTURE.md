@@ -1,0 +1,112 @@
+# Architecture
+
+## Files
+
+```
+MogOff.toe              project: /project1/bootstrap (Execute DAT) only
+src/bootstrap.py        bootstrap DAT text: puts src/ on sys.path, builds
+src/mogoff/
+  build.py              builds /project1/mogoff in order (below)
+  config.py             shared constants: ring size, head height, cameras, palette
+  util.py               create/setp/geo/wire helpers, Expr for bound pars
+  lib.py                shader DATs + make_ps1_mat() material factory
+  scene.py              ring, arena, bleachers, truss, sky, lights, seats table
+  rig.py                four cameras, placed every frame from director/fighters
+  output.py             render -> PS1 post -> HUD over -> side1..4, strip, window
+  director.py           PLUG-IN: fight loop / timing (placeholder: orbiting heads)
+  fighters.py           PLUG-IN: the two fighters (placeholder: spheres)
+  crowd.py              PLUG-IN: catalogue audience (placeholder: boxes on seats)
+  hud.py                PLUG-IN: HUD overlays (placeholder: side labels)
+  placeholders.py       the placeholder implementations
+src/shaders/
+  ps1_mat.vert/.frag    PS1 material (vertex snap, affine UVs, flat light, fog, sky)
+  ps1_post.frag         nearest upscale + Bayer dither + 15-bit colour
+  strip.frag            four sides -> one strip
+tools/devserver.py      dev only: run Python in a live TD over HTTP (port 9980)
+tools/td.sh             dev only: send a file/stdin to the dev server
+```
+
+## Network
+
+```
+/project1/mogoff        custom pars: Rebuild, Pixelres, Snap, Colorlevels,
+                        Dither, Guides, Record, Seed
+  lib/                  shader DATs, white TOP
+  scene/                ring_*, arena_* geos, key_light, ambient_light,
+                        mats/, textures/, seats (table)
+  director/             fighters (CHOP) + its own logic
+  rig/                  cam1..cam4 + rig_update
+  fighters/             geometry for the two fighters
+  crowd/                geometry for the audience
+  hud/                  out1..out4 (TOPs, 1280x1280, transparent)
+  output/               render1..4, post1..4, over1..4, side1..4,
+                        rec1..4, strip, window
+  build_log             warnings/errors from the last build
+```
+
+Build order: lib, scene, director, rig, fighters, crowd, hud, output. A
+plug-in that raises during build is logged in `build_log` and replaced by
+its placeholder, so one broken part never stops the cube.
+
+## Plug-in contract
+
+Each plug-in module exposes `build(comp, ctx)`; `comp` is an empty Base
+COMP (`/project1/mogoff/<name>`), `ctx` is a dict:
+
+| key | value |
+| --- | --- |
+| `root` | `'/project1/mogoff'` |
+| `config` | the `mogoff.config` module |
+| `lib` | path of `lib` (shader DATs) |
+| `fighters_chop` | `'/project1/mogoff/director/fighters'` |
+| `seats` | `'/project1/mogoff/scene/seats'` |
+| `side_res` | `1280` |
+| `make_mat` | `lib.make_ps1_mat` |
+
+Runtime logic goes in DATs inside `comp` (Execute DAT `onFrameStart`
+calling a function in your module, like `rig.py` and `placeholders.py`).
+
+### director (fight loop)
+
+Must create a CHOP named `fighters` inside `director/` with channels
+`a_tx a_ty a_tz a_ry b_tx b_ty b_tz b_ry shake`: world positions and yaw
+of fighter A and B heads, and camera shake 0..1 (hits). The camera rig and
+the placeholder fighters read only this CHOP. Defaults: heads at
+`y = config.HEAD_Y` (2.35), `ORBIT_RADIUS` (1.15) from the ring centre,
+canvas top at `CANVAS_Y` (1.0), ropes at +-`RING_HALF` (3.0). Keep heads
+inside +-2.4. Use `op('/project1/mogoff').par.Seed` for randomness. Expose
+round state for the HUD as further channels or a table in `director/`.
+
+### fighters (3D faces and morphs)
+
+Put two Geometry COMPs in `fighters/` (any names). Bind their transforms
+to `director/fighters` (`a_*` and `b_*`); a head of radius ~0.45 matches
+the camera framing. Use `ctx['make_mat'](comp, name, color, tex=top,
+affine=True)` for the PS1 look, or any MAT. Everything under
+`fighters/*` is rendered by all four cameras.
+
+### crowd (catalogue cutouts)
+
+Put Geometry COMPs in `crowd/`. `scene/seats` has one row per seat
+(`tx ty tz ry side row`); `ty` is the seat top, `ry` turns +Z to face the
+ring. Instance from that table (Geometry COMP instancing with a DAT/CHOP
+source) for cutouts on quads. Everything under `crowd/*` is rendered.
+
+### hud (HUD and fight loop graphics)
+
+Provide `hud/out1` .. `hud/out4`: 1280x1280 TOPs with alpha, one per
+cube face, laid over that face after the PS1 post (not dithered). The
+`Guides` parameter toggles the placeholder side labels.
+
+## Cube faces
+
+| face | camera | view |
+| --- | --- | --- |
+| side1 | cam1 | over fighter A's shoulder, facing B |
+| side2 | cam2 | side view (+normal of the A->B axis) |
+| side3 | cam3 | over fighter B's shoulder, facing A |
+| side4 | cam4 | side view (-normal) |
+
+Walking around the cube 1->2->3->4 each view turns 90 degrees around the
+fight, so the four faces show one consistent scene. Camera distances and
+FOVs are in `config.py`.

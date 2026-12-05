@@ -1,0 +1,179 @@
+"""Base scene: boxing ring, arena, bleachers, truss lamps and sky dome."""
+import math
+
+from . import config as C
+from .lib import make_ps1_mat
+from .util import create, geo, flag_out, setp
+
+
+def _boxes(g, specs, prefix='box'):
+    """specs: list of (cx, cy, cz, sx, sy, sz). Merged into one output."""
+    merge = create(g, 'mergeSOP', 'merge', 400, 0)
+    for i, (cx, cy, cz, sx, sy, sz) in enumerate(specs):
+        b = create(g, 'boxSOP', '{}{}'.format(prefix, i), 0, -i * 110,
+                   sizex=sx, sizey=sy, sizez=sz, tx=cx, ty=cy, tz=cz)
+        merge.inputConnectors[i].connect(b)
+    return flag_out(merge)
+
+
+def _tubes(g, specs, cols=6):
+    """specs: list of (cx, cy, cz, axis, length, radius)."""
+    merge = create(g, 'mergeSOP', 'merge', 400, 0)
+    for i, (cx, cy, cz, axis, length, rad) in enumerate(specs):
+        t = create(g, 'tubeSOP', 'tube{}'.format(i), 0, -i * 110,
+                   orient=axis, rad1=rad, rad2=rad, height=length,
+                   rows=2, cols=cols, tx=cx, ty=cy, tz=cz)
+        merge.inputConnectors[i].connect(t)
+    return flag_out(merge)
+
+
+def _text_tex(parent, name, text, bg, fg, size=256, fontsize=60, x=0, y=0):
+    return create(parent, 'textTOP', name, x, y,
+                  outputresolution='custom', resolutionw=size, resolutionh=size,
+                  text=text, font='Arial Black', fontsizex=fontsize,
+                  fontcolorr=fg[0], fontcolorg=fg[1], fontcolorb=fg[2],
+                  bgcolorr=bg[0], bgcolorg=bg[1], bgcolorb=bg[2], bgalpha=1)
+
+
+def seat_rows():
+    """Seat positions on the bleachers: (tx, ty, tz, ry), facing the ring."""
+    rows = []
+    n = int(C.BLEACHER_LENGTH / C.SEAT_SPACING)
+    for side in range(4):
+        ang = side * 90.0
+        ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        for r in range(C.BLEACHER_ROWS):
+            dist = C.BLEACHER_START + (r + 0.5) * C.BLEACHER_STEP_DEPTH
+            top = (r + 1) * C.BLEACHER_STEP_RISE
+            for k in range(n):
+                along = (k - (n - 1) / 2.0) * C.SEAT_SPACING
+                # local: x along the row, z = distance from centre
+                x = along * ca + dist * sa
+                z = -along * sa + dist * ca
+                ry = math.degrees(math.atan2(-x, -z))  # face +Z toward centre
+                rows.append((x, top, z, ry, side + 1, r))
+    return rows
+
+
+def build(root):
+    s = create(root, 'baseCOMP', 'scene', 0, 200, clear=True)
+    mats = create(s, 'baseCOMP', 'mats', 800, 0, clear=True)
+    texs = create(s, 'baseCOMP', 'textures', 800, -200, clear=True)
+
+    canvas_tex = _text_tex(texs, 'canvas_logo', 'MOG\nOFF', C.COL_CANVAS,
+                           (1.0, 0.85, 0.1), size=256, fontsize=70)
+    apron_tex = _text_tex(texs, 'apron_text', 'MOG OFF', C.COL_APRON,
+                          (1.0, 1.0, 1.0), size=256, fontsize=48, y=-150)
+    floor_tex = create(texs, 'noiseTOP', 'floor_noise', 0, -300,
+                       outputresolution='custom', resolutionw=64, resolutionh=64,
+                       mono=True, amp=0.25, offset=0.85)
+
+    def mat(name, color, **kw):
+        return make_ps1_mat(mats, name, color, **kw)
+
+    m_canvas = mat('canvas', (1, 1, 1), tex=canvas_tex, affine=True)
+    m_apron = mat('apron', (1, 1, 1), tex=apron_tex, affine=True)
+    m_post = mat('post', C.COL_POST)
+    m_ropes = [mat('rope{}'.format(i), c) for i, c in enumerate(C.COL_ROPES)]
+    m_red = mat('pad_red', C.COL_PAD_RED)
+    m_blue = mat('pad_blue', C.COL_PAD_BLUE)
+    m_white = mat('pad_white', C.COL_PAD_WHITE)
+    m_floor = mat('floor', C.COL_FLOOR, tex=floor_tex)
+    m_bleach = mat('bleacher', C.COL_BLEACHER)
+    m_truss = mat('truss', C.COL_TRUSS)
+    m_lamp = mat('lamp', C.COL_LAMP, unlit=True)
+    m_sky = mat('sky', (1, 1, 1), sky=True, unlit=True, snap=False)
+
+    R, A, Y = C.RING_HALF, C.APRON_HALF, C.CANVAS_Y
+
+    # Platform (apron skirt) and canvas top
+    g = geo(s, 'ring_platform', 0, 0, material=m_apron)
+    _boxes(g, [(0, Y / 2.0 - 0.02, 0, A * 2, Y - 0.04, A * 2)])
+    g = geo(s, 'ring_canvas', 0, -150, material=m_canvas)
+    grid = create(g, 'gridSOP', 'grid', 0, 0, orient='zx', sizex=A * 2, sizey=A * 2,
+                  rows=8, cols=8, ty=Y)
+    flag_out(grid)
+
+    # Corner posts
+    post_h = C.POST_TOP - Y + 0.05
+    g = geo(s, 'ring_posts', 0, -300, material=m_post)
+    _tubes(g, [(sx * R, Y + post_h / 2.0, sz * R, 'y', post_h, 0.09)
+               for sx in (-1, 1) for sz in (-1, 1)], cols=8)
+
+    # Ropes: one geo per colour, four sides each
+    span = 2 * R
+    for i, h in enumerate(C.ROPE_HEIGHTS):
+        g = geo(s, 'ring_ropes{}'.format(i), 0, -450 - i * 150, material=m_ropes[i])
+        y = Y + h
+        _tubes(g, [(0, y, R, 'x', span, C.ROPE_RADIUS),
+                   (0, y, -R, 'x', span, C.ROPE_RADIUS),
+                   (R, y, 0, 'z', span, C.ROPE_RADIUS),
+                   (-R, y, 0, 'z', span, C.ROPE_RADIUS)])
+
+    # Turnbuckle pads: red corner (-,-), blue corner (+,+), neutrals white
+    corners = {'pad_red': [(-1, -1)], 'pad_blue': [(1, 1)], 'pad_white': [(1, -1), (-1, 1)]}
+    for k, (name, cs) in enumerate(corners.items()):
+        g = geo(s, 'ring_' + name, 200, -k * 150, material=mats.op(name))
+        specs = []
+        for sx, sz in cs:
+            for h in C.ROPE_HEIGHTS:
+                specs.append((sx * (R - 0.02), Y + h, sz * (R - 0.02), 0.22, 0.26, 0.22))
+        _boxes(g, specs)
+
+    # Arena floor
+    g = geo(s, 'arena_floor', 400, 0, material=m_floor)
+    f = create(g, 'gridSOP', 'grid', 0, 0, orient='zx', sizex=70, sizey=70,
+               rows=12, cols=12, ty=0)
+    flag_out(f)
+
+    # Bleachers: stepped stands on all four sides
+    specs = []
+    for side in range(4):
+        for r in range(C.BLEACHER_ROWS):
+            dist = C.BLEACHER_START + (r + 0.5) * C.BLEACHER_STEP_DEPTH
+            top = (r + 1) * C.BLEACHER_STEP_RISE
+            if side % 2 == 0:
+                specs.append((0, top / 2.0, dist * (1 if side == 0 else -1),
+                              C.BLEACHER_LENGTH, top, C.BLEACHER_STEP_DEPTH))
+            else:
+                specs.append((dist * (1 if side == 1 else -1), top / 2.0, 0,
+                              C.BLEACHER_STEP_DEPTH, top, C.BLEACHER_LENGTH))
+    g = geo(s, 'arena_bleachers', 400, -150, material=m_bleach)
+    _boxes(g, specs)
+
+    # Lighting truss and lamps above the ring
+    T, ty = 4.2, 7.0
+    g = geo(s, 'arena_truss', 400, -300, material=m_truss)
+    _boxes(g, [(0, ty, T, 2 * T + 0.3, 0.3, 0.3), (0, ty, -T, 2 * T + 0.3, 0.3, 0.3),
+               (T, ty, 0, 0.3, 0.3, 2 * T), (-T, ty, 0, 0.3, 0.3, 2 * T)]
+           + [(sx * T, ty / 2.0, sz * T, 0.25, ty, 0.25)
+              for sx in (-1, 1) for sz in (-1, 1)])
+    lamps = []
+    for k in range(-2, 3):
+        o = k * 1.6
+        lamps += [(o, ty - 0.35, T, 0.45, 0.4, 0.45), (o, ty - 0.35, -T, 0.45, 0.4, 0.45),
+                  (T, ty - 0.35, o, 0.45, 0.4, 0.45), (-T, ty - 0.35, o, 0.45, 0.4, 0.45)]
+    g = geo(s, 'arena_lamps', 400, -450, material=m_lamp)
+    _boxes(g, lamps)
+
+    # Sky dome (banded 90s sunset)
+    g = geo(s, 'arena_sky', 400, -600, material=m_sky)
+    sph = create(g, 'sphereSOP', 'sphere', 0, 0, type='mesh',
+                 radx=C.SKY_RADIUS, rady=C.SKY_RADIUS, radz=C.SKY_RADIUS,
+                 rows=48, cols=48)
+    flag_out(sph)
+
+    # Lights for materials that use TD's lighting (Phong/PBR)
+    create(s, 'lightCOMP', 'key_light', 600, 0, lighttype='distant',
+           tx=-3, ty=8, tz=-4, rx=-55, ry=-145,
+           cr=1.0, cg=0.92, cb=0.8)
+    create(s, 'ambientlightCOMP', 'ambient_light', 600, -150,
+           cr=0.22, cg=0.18, cb=0.28)
+
+    # Seat table for the crowd
+    t = create(s, 'tableDAT', 'seats', 600, -300)
+    t.clear()
+    t.appendRow(['tx', 'ty', 'tz', 'ry', 'side', 'row'])
+    for row in seat_rows():
+        t.appendRow(['{:.3f}'.format(v) if isinstance(v, float) else v for v in row])
+    return s

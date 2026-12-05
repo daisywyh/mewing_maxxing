@@ -1,0 +1,95 @@
+"""Builds /project1/mogoff from source. Called by /project1/bootstrap
+(an Execute DAT in MogOff.toe) on start and by the Rebuild pulse."""
+import importlib
+import traceback
+
+import td
+
+from . import config as C
+from . import lib, output, rig, scene
+from .util import create, log, clear_log, warnings, setp
+
+PLUGINS = ('director', 'fighters', 'crowd', 'hud')
+
+PAREXEC_TEXT = '''def onPulse(par):
+\tif par.name == 'Rebuild':
+\t\trun("op('/project1/bootstrap').module.build()", delayFrames=1)
+'''
+
+
+def _custom_pars(root):
+    page = root.appendCustomPage('Mog Off')
+    page.appendPulse('Rebuild', label='Rebuild From Source')
+    p = page.appendInt('Pixelres', label='Render Pixel Res')[0]
+    p.default, p.normMin, p.normMax, p.min, p.clampMin = C.RENDER_RES, 120, 1280, 16, True
+    page.appendToggle('Snap', label='PS1 Vertex Snap')[0].default = True
+    p = page.appendInt('Colorlevels', label='Colour Levels')[0]
+    p.default, p.normMin, p.normMax = 31, 2, 255
+    p = page.appendFloat('Dither', label='Dither')[0]
+    p.default, p.normMin, p.normMax = 1.0, 0.0, 2.0
+    page.appendToggle('Guides', label='Side Labels')[0].default = True
+    page.appendToggle('Record', label='Record Sides To renders/')[0].default = False
+    page.appendInt('Seed', label='Seed')[0].default = 0
+    for p in root.customPars:
+        p.val = p.default
+
+
+def make_ctx(root):
+    return {
+        'root': root.path,
+        'config': C,
+        'lib': root.op('lib').path,
+        'fighters_chop': root.path + '/director/fighters',
+        'seats': root.path + '/scene/seats',
+        'side_res': C.SIDE_RES,
+        'make_mat': lib.make_ps1_mat,
+    }
+
+
+def _plugin(root, name, ctx, x):
+    comp = create(root, 'baseCOMP', name, x, 0, clear=True)
+    try:
+        mod = importlib.import_module('mogoff.' + name)
+        mod.build(comp, ctx)
+    except Exception:  # noqa: BLE001
+        log('ERROR in plugin', name, '- using placeholder\n' + traceback.format_exc())
+        for c in list(comp.children):
+            c.destroy()
+        from . import placeholders
+        getattr(placeholders, 'build_' + name)(comp, ctx)
+    return comp
+
+
+def build(project_comp):
+    clear_log()
+    old = project_comp.op('mogoff')
+    saved = {}
+    if old is not None:
+        saved = {p.name: p.eval() for p in old.customPars if not p.isPulse}
+        old.destroy()
+    root = create(project_comp, 'baseCOMP', 'mogoff', 0, 0, clear=True)
+    _custom_pars(root)
+    for k, v in saved.items():
+        if hasattr(root.par, k):
+            setattr(root.par, k, v)
+
+    lib.build(root)
+    scene.build(root)
+    ctx = make_ctx(root)
+    _plugin(root, 'director', ctx, -400)
+    rig.build(root)
+    for i, name in enumerate(('fighters', 'crowd', 'hud')):
+        _plugin(root, name, ctx, -200 + i * 200)
+    output.build(root)
+
+    pe = create(root, 'parameterexecuteDAT', 'rebuild_exec', 600, 400)
+    pe.text = PAREXEC_TEXT
+    setp(pe, op=root.path, pars='Rebuild', onpulse=True, valuechange=False)
+
+    t = create(root, 'tableDAT', 'build_log', 600, 200)
+    t.clear()
+    t.appendRow(['message'])
+    for w in warnings():
+        t.appendRow([w])
+    log('built', root.path, 'with', len(warnings()), 'log lines')
+    return root
