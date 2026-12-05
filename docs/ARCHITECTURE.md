@@ -114,7 +114,9 @@ and the roster resets. Timings, roster size, Skip and Restart are on the
 
 `director/state_table` (DAT, `name value` rows) has the same values as
 text plus `phase` (name), `a_name`, `b_name` (the items' display names),
-`a_tier`, `b_tier` (PSL tier label) and `winner_name`. `director/roster`
+`a_tier`, `b_tier` (PSL tier label), `winner_name`, and `a_short`,
+`b_short`, `winner_short`, `a_subtitle`, `b_subtitle` (csv `short` /
+`subtitle`: the HUD's large fighter name and the rest of the name below it). `director/roster`
 (DAT) has one row per item, in the order of `assets/museum/index.csv`
 (or `assets/catalogue/index.csv` when there is no museum index): `id name
 file status wins`; `id` is the row index, `name` is the csv's `name`

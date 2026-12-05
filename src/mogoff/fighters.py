@@ -4,7 +4,8 @@ Each item starts as a solid textured museum piece (assets/museum/<id>.obj +
 .jpg), dissolves into a fine cloud of GRID x GRID dots coloured from its
 surface that reforms as the user's mewing head model (assets/face/mewing.obj;
 start points and pairing from tools/swirl_maps.py -> assets/museum/swirl/),
-which then turns solid in skin tinted by the item's colour and blends towards
+which then turns solid wearing the item's own surface (assets/museum/head/<id>.jpg,
+wrapped onto the head by tools/swirl_maps.py) and blends towards
 assets/face/mewing_mog.obj with grotesque.
 
 Driven by optional channels in director/fighters (0..1 unless noted):
@@ -96,7 +97,9 @@ def build(comp, ctx):
         nm.inputConnectors[0].connect(so)
         flag_out(nm)
 
-        fm = make_ps1_mat(comp, 'mat_face_' + who, (0.86, 0.68, 0.56), x=200, y=y + 200)
+        ht = create(comp, 'moviefileinTOP', 'headtex_' + who, -200, y + 100,
+                    file=asset(MUSEUM + 'head/' + it['id'] + '.jpg'))
+        fm = make_ps1_mat(comp, 'mat_face_' + who, (1, 1, 1), tex=ht, x=200, y=y + 200)
         f = geo(comp, 'fighter' + W, 400, y, material=fm)
         _bind(f, chop, who)
         ins = [create(f, 'selectSOP', 'in_' + src.name[5:], 0, -100 * j, sop=src.path)
@@ -187,11 +190,7 @@ def update(comp):
             comp.op('obj' + who.upper()).op('obj').par.file = asset(MUSEUM + r['obj'])
             comp.op('swirl_' + who).par.file = asset(MUSEUM + 'swirl/' + r['id'] + '.png')
             comp.op('col_' + who).par.file = asset(MUSEUM + 'swirl/' + r['id'] + '_col.png')
-            c = [float(r[k]) / 255.0 for k in 'rgb']
-            skin = (0.86, 0.68, 0.56)
-            m = comp.op('mat_face_' + who)
-            m.par.vec0valuex, m.par.vec0valuey, m.par.vec0valuez = (
-                0.6 * s + 0.4 * k for s, k in zip(skin, c))
+            comp.op('headtex_' + who).par.file = asset(MUSEUM + 'head/' + r['id'] + '.jpg')
             current[who] = idx
         dp = comp.op('dots_' + who)
         dp.par.vec0valuex, dp.par.vec0valuey = morph, grot

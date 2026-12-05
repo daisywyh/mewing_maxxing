@@ -144,6 +144,16 @@ def _item_name(i):
     return (items[i].get('name') or items[i]['id']) if 0 <= i < len(items) else ''
 
 
+def _item_short(i):
+    items = catalogue()
+    return (items[i].get('short') or _item_name(i)) if 0 <= i < len(items) else ''
+
+
+def _item_subtitle(i):
+    items = catalogue()
+    return items[i].get('subtitle', '') if 0 <= i < len(items) else ''
+
+
 def _item_file(i):
     items = catalogue()
     return (items[i].get('file') or items[i].get('obj', '')) if 0 <= i < len(items) else ''
@@ -512,7 +522,11 @@ def _write_tables(comp, st, vals):
         rows += [[n, '{:g}'.format(round(float(vals[n]), 3))] for n in FIGHT_STATE]
         rows += [['a_name', _item_name(st['items'][0])], ['b_name', _item_name(st['items'][1])],
                  ['a_tier', psl_tier(vals['a_psl'])], ['b_tier', psl_tier(vals['b_psl'])],
-                 ['winner_name', _item_name(st['items'][st['winner']]) if vals['winner'] >= 0 else '']]
+                 ['winner_name', _item_name(st['items'][st['winner']]) if vals['winner'] >= 0 else ''],
+                 ['a_short', _item_short(st['items'][0])], ['b_short', _item_short(st['items'][1])],
+                 ['a_subtitle', _item_subtitle(st['items'][0])],
+                 ['b_subtitle', _item_subtitle(st['items'][1])],
+                 ['winner_short', _item_short(st['items'][st['winner']]) if vals['winner'] >= 0 else '']]
         _set_rows(t, rows)
     r = comp.op('roster')
     if r is not None:
