@@ -29,15 +29,17 @@ def g(x, y, c, s):
     return np.exp(-((x - c[0]) ** 2 + (y - c[1]) ** 2) / (2.0 * s * s))
 
 
-def main():
+def load_face():
     img = cv2.imread(os.path.join(ROOT, 'assets/face/face_crop.png'), cv2.IMREAD_UNCHANGED)
+    return img, cv2.erode(img[:, :, 3], np.ones((5, 5), np.uint8))
+
+
+def surfaces(img, px, py):
+    """card, face, mog positions (..., 3) for face_crop pixel coords px, py."""
     h, w = img.shape[:2]
     H = W * h / w
-    mask = cv2.erode(img[:, :, 3], np.ones((5, 5), np.uint8))
     lum = cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
     relief = cv2.GaussianBlur(lum, (0, 0), 6) - cv2.GaussianBlur(lum, (0, 0), 30)
-
-    px, py = np.meshgrid(np.linspace(0, w - 1, COLS + 1), np.linspace(0, h - 1, ROWS + 1))
     u, v = px / (w - 1), 1.0 - py / (h - 1)
     X, Y = (u - 0.5) * W, (v - 0.5) * H
     cx, cy = 0.0, -0.02
@@ -64,6 +66,16 @@ def main():
                     - 0.06 * (g(px, py, CHEEKS[0], 30) + g(px, py, CHEEKS[1], 30))
                     - 0.025 * (g(px, py, EYES[0], 16) + g(px, py, EYES[1], 16))
                     + 0.04 * (g(px, py, JAW[0], 36) + g(px, py, JAW[1], 36)))
+
+    return card, face, mog
+
+
+def main():
+    img, mask = load_face()
+    h, w = img.shape[:2]
+    px, py = np.meshgrid(np.linspace(0, w - 1, COLS + 1), np.linspace(0, h - 1, ROWS + 1))
+    u, v = px / (w - 1), 1.0 - py / (h - 1)
+    card, face, mog = surfaces(img, px, py)
 
     inside = mask[py.astype(int), px.astype(int)] > 0
     quads = []

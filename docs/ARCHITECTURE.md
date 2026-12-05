@@ -121,7 +121,10 @@ the camera framing. Use `ctx['make_mat'](comp, name, color, tex=top,
 affine=True)` for the PS1 look, or any MAT. Everything under
 `fighters/*` is rendered by all four cameras.
 
-Implemented in `fighters.py`: each head is one sculpted face mesh
+Implemented in `fighters.py`: obamify. The item starts as GRID x GRID dots
+(its own pixels) that swirl into the mewing face, paired by colour
+(`tools/swirl_maps.py` -> `assets/catalogue/swirl/`, `assets/face/target.png`).
+Near morph 1 a sculpted face mesh takes over
 (`assets/face/{card,face,mog}.obj`, built by `tools/face_mesh.py` from the
 mewing reference) blended card -> face -> mog, skinned by a GLSL TOP that
 turns the catalogue cutout into the mewing face photo with the item's colours

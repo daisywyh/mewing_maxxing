@@ -19,7 +19,7 @@ void main()
 	// face keeps its own shading; the item's colours and pattern soak in
 	float lc = max(dot(uC.rgb, vec3(0.3, 0.59, 0.11)), 0.05);
 	vec3 tinted = face * mix(vec3(1.0), clamp(uC.rgb / lc, 0.0, 2.0), 0.3);
-	vec3 soaked = mix(tinted, it.rgb / max(it.a, 0.01) * (0.3 + 1.4 * lum), 0.3 * it.a);
+	vec3 soaked = mix(tinted, it.rgb / max(it.a, 0.01) * (0.3 + 1.4 * lum), 0.08 * it.a);
 	float k = smoothstep(0.15, 0.85, uM.x);
 	vec3 c = mix(item, soaked, k);
 

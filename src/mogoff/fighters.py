@@ -1,10 +1,11 @@
 """fighters plug-in: two catalogue items that become the mewing (mog) face.
 
-Each head is one sculpted face mesh (assets/face/*.obj from
-tools/face_mesh.py) blended card -> face -> mog with a Blend SOP. The skin
-(GLSL TOP) starts as the catalogue cutout on a flat card and becomes the
-mewing face photo with the item's colours and pattern soaked in. A shell
-grows in as the back of the head.
+Obamify: each item starts as the object, made of GRID x GRID dots (its own
+pixels, instanced boxes); the dots swirl into the mewing face, paired by
+colour (tools/swirl_maps.py) so the item's pixels redraw the face. At the end
+the sculpted face mesh (assets/face/*.obj, tools/face_mesh.py) takes over,
+skinned with the face photo soaked in the item's colours, and blends face ->
+mog with the grotesque amount. A shell grows in as the back of the head.
 
 Driven by optional channels in director/fighters (0..1 unless noted):
   a_item b_item        row in assets/catalogue/index.csv (int, wraps)
@@ -15,6 +16,7 @@ Without them it follows director/state (a_item, a_mog, a_wins -> grotesque,
 a_vis, implode phase -> implode), and without that a built-in demo cycle.
 """
 import csv
+import json
 import os
 import random
 
@@ -28,6 +30,7 @@ DEMO_PERIOD = 16.0
 CAT = 'assets/catalogue/'
 FACE = 'assets/face/'
 HAIR = (0.16, 0.10, 0.07)
+MESH_AT = 0.9           # morph where the solid face appears under the dots
 
 UPDATE_EXEC = '''import mogoff.fighters
 def onFrameStart(frame):
@@ -52,6 +55,13 @@ def build(comp, ctx):
     skin_frag = text_dat(comp, 'skin_frag', file='src/shaders/fighter_skin.frag', x=-600, y=200)
     photo = create(comp, 'moviefileinTOP', 'face_photo', -400, 200,
                    file=FACE + 'face_crop.png', premultrgbbyalpha='off')
+    sw = json.load(open(os.path.join(td.project.folder, FACE, 'swirl.json')))
+    grid = sw['grid']
+    dots_frag = text_dat(comp, 'dots_frag', file='src/shaders/fighter_dots.frag', x=-600, y=350)
+    dotcol_frag = text_dat(comp, 'dotcol_frag', file='src/shaders/fighter_dotcol.frag',
+                           x=-600, y=500)
+    target = create(comp, 'moviefileinTOP', 'target', -400, 350,
+                    file=FACE + 'target.png', format='rgba16fixed')
     meshes = [create(comp, 'fileinSOP', 'mesh_' + n, -400, 50 - 100 * j, file=FACE + n + '.obj')
               for j, n in enumerate(('card', 'face', 'mog'))]
     for i, who in enumerate('ab'):
@@ -59,6 +69,30 @@ def build(comp, ctx):
         W = who.upper()
         cut = create(comp, 'moviefileinTOP', 'cut_' + who, -200, y + 200,
                      file=CAT + items[0]['file'])
+        mp = create(comp, 'moviefileinTOP', 'swirl_' + who, -200, y + 350,
+                    file=CAT + 'swirl/' + items[0]['id'] + '.png', format='rgba16fixed')
+        dpos = create(comp, 'glslTOP', 'dots_' + who, 0, y + 350, pixeldat=dots_frag.path,
+                      format='rgba32float', outputresolution='custom',
+                      resolutionw=grid, resolutionh=grid, vec0name='uM', vec1name='uS',
+                      vec1valuex=17.0 * (i + 1), vec1valuey=sw['card'],
+                      vec1valuez=sw['target_pitch'])
+        dpos.inputConnectors[0].connect(mp)
+        dpos.inputConnectors[1].connect(target)
+        dcol = create(comp, 'glslTOP', 'dotcol_' + who, 0, y + 450, pixeldat=dotcol_frag.path,
+                      format='rgba8fixed', outputresolution='custom',
+                      resolutionw=grid, resolutionh=grid)
+        dcol.inputConnectors[0].connect(mp)
+        dcol.inputConnectors[1].connect(cut)
+        dm = make_ps1_mat(comp, 'mat_dots_' + who, (1, 1, 1), x=200, y=y + 400)
+        d = geo(comp, 'dots' + who.upper(), 400, y + 300, material=dm)
+        _bind(d, chop, who)
+        box = create(d, 'boxSOP', 'dot', 0, 0)
+        flag_out(box)
+        setp(d, instancing=True, instanceop=dpos.path, instancetx='r', instancety='g',
+             instancetz='b', instancesx='a', instancesy='a', instancesz='a',
+             instancecolorop=dcol.path, instancecolormode='replace',
+             instancer='r', instanceg='g', instanceb='b')
+
         skin = create(comp, 'glslTOP', 'skin_' + who, 0, y + 200, pixeldat=skin_frag.path,
                       format='rgba8fixed', outputresolution='custom',
                       resolutionw=512, resolutionh=768, vec0name='uM', vec1name='uC')
@@ -163,19 +197,25 @@ def update(comp):
         if idx != current.get(who):
             r = _items[idx]
             comp.op('cut_' + who).par.file = CAT + r['file']
+            comp.op('swirl_' + who).par.file = CAT + 'swirl/' + r['id'] + '.png'
             skin.par.vec1valuex, skin.par.vec1valuey, skin.par.vec1valuez = _rgb(r)
             current[who] = idx
-        skin.par.vec0valuex, skin.par.vec0valuey = morph, grot
+        solid = 1.0 if morph >= MESH_AT else 0.0
+        skin.par.vec0valuex, skin.par.vec0valuey = 1.0, grot
+        dp = comp.op('dots_' + who)
+        fade = 1.0 - min(1.0, max(0.0, (morph - 0.93) / 0.07))
+        dp.par.vec0valuex, dp.par.vec0valuey, dp.par.vec0valuew = min(morph, 0.93), fade, t
         W = who.upper()
+        comp.op('dots' + W).par.scale = vis * (1.0 if fade > 0 else 0.0)
         g = comp.op('fighter' + W)
         b = g.op('blend')
-        b.par.input1weight = morph * (1.0 - grot)
-        b.par.input2weight = morph * grot
+        b.par.input1weight = 1.0 - grot
+        b.par.input2weight = grot
         im = implode * implode
-        g.par.scale = vis * (1.0 - im)
+        g.par.scale = vis * (1.0 - im) * solid
         g.par.rz = 900.0 * im
         g.par.rx = 30.0 * implode * (1.0 - im) * ((t * 7.0) % 2.0 - 1.0)
-        k = min(1.0, max(0.0, (morph - 0.4) / 0.45))
+        k = min(1.0, max(0.0, (morph - 0.75) / 0.22))
         k = k * k * (3 - 2 * k) * vis * (1.0 - im)
         s = comp.op('shell' + W)
         s.par.sx = k * (1.0 + 0.25 * grot)
