@@ -5,9 +5,7 @@
 
 Catalogue: https://g.christianbook.com/ns/responsive-catalog-viewer/pdf/1001879-NU.pdf
 Writes assets/catalogue/cutouts/<id>.png (512x512 RGBA, item centred on a
-transparent background) and assets/catalogue/index.csv. Items already in
-index.csv keep their hand-written id (file name) and name, matched by the
-`source` column (p<page>_<xref>). Without --pick it
+transparent background) and assets/catalogue/index.csv. Without --pick it
 keeps every image whose background could be removed (PDF soft mask, or a
 flat border colour keyed out).
 """
@@ -80,19 +78,13 @@ def main():
     args = ap.parse_args()
     pick = [p for p in args.pick.split(',') if p]
     doc = fitz.open(args.pdf)
-    known = {}
-    index = os.path.join(OUT, 'index.csv')
-    if os.path.exists(index):
-        with open(index, newline='') as f:
-            known = {r.get('source') or r['id']: (r['id'], r.get('name') or r['id'])
-                     for r in csv.DictReader(f)}
     os.makedirs(os.path.join(OUT, 'cutouts'), exist_ok=True)
     rows, seen = [], set()
     for pi, page in enumerate(doc):
         for img in page.get_images(full=True):
             xref, w, h = img[0], img[2], img[3]
-            source = 'p{:02d}_{}'.format(pi, xref)
-            if xref in seen or w < 200 or h < 200 or (pick and source not in pick):
+            name = 'p{:02d}_{}'.format(pi, xref)
+            if xref in seen or w < 200 or h < 200 or (pick and name not in pick):
                 continue
             seen.add(xref)
             rgb, alpha = _image(doc, img)
@@ -100,16 +92,15 @@ def main():
             if mask is None or not 0.12 < (mask > 128).mean() < 0.85:
                 continue
             out = _square(rgb, mask)
-            name, title = known.get(source, (source, source))
             cv2.imwrite(os.path.join(OUT, 'cutouts', name + '.png'), out)
             fg = out[:, :, 3] > 128
             b, g, r = (int(out[:, :, c][fg].mean()) for c in range(3))
-            rows.append((name, title, 'cutouts/{}.png'.format(name), r, g, b, pi + 1, source))
+            rows.append((name, 'cutouts/{}.png'.format(name), r, g, b, pi + 1))
     if pick:
-        rows.sort(key=lambda r: pick.index(r[-1]))
-    with open(index, 'w', newline='') as f:
+        rows.sort(key=lambda r: pick.index(r[0]))
+    with open(os.path.join(OUT, 'index.csv'), 'w', newline='') as f:
         wr = csv.writer(f)
-        wr.writerow(['id', 'name', 'file', 'r', 'g', 'b', 'page', 'source'])
+        wr.writerow(['id', 'file', 'r', 'g', 'b', 'page'])
         wr.writerows(rows)
     print(len(rows), 'cutouts')
 

@@ -104,13 +104,13 @@ def _custom_pars(comp):
     page.appendPulse('Restart', label='Restart Tournament')
 
 
-CATALOGUE_CSV = 'assets/catalogue/index.csv'
+ROSTER_CSVS = ('assets/museum/index.csv', 'assets/catalogue/index.csv')
 _catalogue = None
 
 
 def catalogue():
-    """Catalogue items as dicts (id, name, file, ...) from assets/catalogue/index.csv,
-    in roster order. Falls back to config.CATALOGUE_ITEMS or generic names."""
+    """Roster items as dicts (id, name, file, ...) from the first of ROSTER_CSVS
+    that has rows, in csv order. Falls back to config.CATALOGUE_ITEMS or generic names."""
     global _catalogue
     if _catalogue is None:
         items = []
@@ -118,7 +118,13 @@ def catalogue():
             import csv
             import io
             from .util import read_text
-            items = [dict(r) for r in csv.DictReader(io.StringIO(read_text(CATALOGUE_CSV)))]
+            for path in ROSTER_CSVS:
+                try:
+                    items = [dict(r) for r in csv.DictReader(io.StringIO(read_text(path)))]
+                except Exception:  # noqa: BLE001
+                    items = []
+                if items:
+                    break
         except Exception:  # noqa: BLE001
             items = []
         if not items:
@@ -140,7 +146,7 @@ def _item_name(i):
 
 def _item_file(i):
     items = catalogue()
-    return items[i].get('file', '') if 0 <= i < len(items) else ''
+    return (items[i].get('file') or items[i].get('obj', '')) if 0 <= i < len(items) else ''
 
 
 def build(comp, ctx):
