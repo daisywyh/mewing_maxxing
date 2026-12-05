@@ -121,18 +121,14 @@ the camera framing. Use `ctx['make_mat'](comp, name, color, tex=top,
 affine=True)` for the PS1 look, or any MAT. Everything under
 `fighters/*` is rendered by all four cameras.
 
-Implemented in `fighters.py`: obamify. The item starts as GRID x GRID dots
-(its own pixels) that swirl into the mewing face, paired by colour
-(`tools/swirl_maps.py` -> `assets/catalogue/swirl/`, `assets/face/target.png`).
-Near morph 1 a sculpted face mesh takes over
-(`assets/face/{card,face,mog}.obj`, built by `tools/face_mesh.py` from the
-mewing reference) blended card -> face -> mog, skinned by a GLSL TOP that
-turns the catalogue cutout into the mewing face photo with the item's colours
-soaked in, plus a hair-coloured shell for the back of the head. Optional
-channels in `director/fighters` drive it: `a_item b_item` (row of
-`assets/catalogue/index.csv`, wraps), `a_morph b_morph` (0 item -> 1 face),
-`a_grot b_grot` (mog exaggeration), `a_implode b_implode`. Without them it
-follows `director/state` (a_item, a_mog, a_wins, a_vis, implode phase).
+Implemented in `fighters.py`: obamify, dots only. Each item starts as a 3D
+object (cutout puffed out like a pillow) made of GRID x GRID dots of its own
+pixels; the dots swirl into the mewing face, paired by colour
+(`tools/swirl_maps.py` -> `assets/catalogue/swirl/`, `assets/face/target*.png`),
+push towards the mog face with grotesque, and collapse on implode. Optional
+channels in `director/fighters`: `a_item a_morph a_grot a_implode` (and b_).
+Without them it follows `director/state` (a_item, a_mog, a_wins, a_vis,
+implode phase).
 
 ### crowd (catalogue cutouts)
 

@@ -7,7 +7,7 @@ Writes three OBJs with identical points and uvs (uv = assets/face/face_crop.png)
   assets/face/face.obj  sculpted mewing face (relief + nose, lips, brow, chin)
   assets/face/mog.obj   exaggerated mog: wide jaw, forward chin, hunter brow,
                         hollow cheeks, bigger pout
-The fighters plug-in blends card -> face -> mog with a Blend SOP.
+surfaces() also gives the dot targets for tools/swirl_maps.py.
 """
 import os
 
