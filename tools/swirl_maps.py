@@ -1,21 +1,22 @@
-"""Dev tool: obamify pairing of catalogue pixels to the mewing face.
+"""Dev tool: obamify pairing of museum-piece surface dots to the mewing head.
 
     python3 tools/swirl_maps.py
 
-Every fighter is GRID x GRID dots. Dot i starts on a pixel of the catalogue
-cutout and ends on face pixel i, so the target is shared:
+Every fighter is GRID x GRID dots. Dot i starts on a point of the museum
+piece's surface and ends on head point i, so the target is shared:
   assets/face/target.png   16-bit RGBA, rgb = end position on the mewing head
                            model (tools/mewing_model.py; p * 0.5 + 0.5, head
                            space, +Z facing), spread evenly by area; a = end
                            dot size / 0.05
   assets/face/swirl.json   grid size and dot pitch on the face
-Per catalogue item:
   assets/face/target_mog.png  same, on the exaggerated mog face
-  assets/catalogue/swirl/<id>.png  16-bit RGBA: rg = cutout uv (v up) of the
-                           pixel that ends on face pixel i, b = guessed depth of
-                           the object there / 0.3, a = start pitch / 0.05
+Per museum piece (assets/museum/index.csv: id,obj,tex,...; obj Y up, +Z front,
+max extent 1, uv v up):
+  assets/museum/swirl/<id>.png      16-bit RGBA: rgb = start point on the piece
+                                    * 0.5 + 0.5 for head point i, a = pitch / 0.05
+  assets/museum/swirl/<id>_col.png  8-bit: its texture colour there
 Pairing matches colours (sorted by brightness, then random swaps on colour +
-a little distance), so the item's own pixels redraw the face.
+a little distance), so the piece's own colours redraw the head.
 """
 import csv
 import json
@@ -30,6 +31,7 @@ from mewing_model import mog
 GRID = 160
 N = GRID * GRID
 CARD = 0.9
+MUSEUM = 'assets/museum'
 ITERS = 400
 
 
@@ -79,23 +81,49 @@ def target():
     return col, uv, face
 
 
-def pair(item, t_col, t_uv, rng):
-    a = item[:, :, 3]
-    px, py, step = grid_points(a > 128, N)
-    s_col = item[py.astype(int), px.astype(int), :3][:, ::-1].astype(np.float32) / 255.0
-    s_uv = np.stack([px / 511.0, 1 - py / 511.0], -1)
-    # guess a 3D volume: puff the silhouette out like a pillow
-    dist = cv2.distanceTransform((a > 128).astype(np.uint8), cv2.DIST_L2, 5)
-    dist = np.sqrt(dist / max(dist.max(), 1.0))
-    s_dep = 0.16 * dist[py.astype(int), px.astype(int)]
+def load_obj(path):
+    v, vt, f, ft = [], [], [], []
+    for line in open(path):
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == 'v':
+            v.append([float(x) for x in t[1:4]])
+        elif t[0] == 'vt':
+            vt.append([float(x) for x in t[1:3]])
+        elif t[0] == 'f':
+            c = [x.split('/') for x in t[1:]]
+            for k in range(1, len(c) - 1):
+                tri = (c[0], c[k], c[k + 1])
+                f.append([int(x[0]) - 1 for x in tri])
+                ft.append([int(x[1]) - 1 if len(x) > 1 and x[1] else 0 for x in tri])
+    return np.array(v), np.array(vt or [[0, 0]]), np.array(f), np.array(ft)
+
+
+def sample_item(obj, tex, rng):
+    """N area-weighted points on the item's surface with their texture colour."""
+    v, vt, f, ft = load_obj(obj)
+    tri = v[f]
+    area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    t = rng.choice(len(f), N, p=area / area.sum())
+    r1, r2 = np.sqrt(rng.random(N)), rng.random(N)
+    bary = np.stack([1 - r1, r1 * (1 - r2), r1 * r2], -1)[:, :, None]
+    pos = (v[f[t]] * bary).sum(1)
+    uv = (vt[ft[t]] * bary).sum(1) % 1.0
+    img = cv2.imread(tex)
+    h, w = img.shape[:2]
+    col = img[((1 - uv[:, 1]) * (h - 1)).astype(int), (uv[:, 0] * (w - 1)).astype(int)]
+    return pos, col[:, ::-1].astype(np.float32) / 255.0, np.sqrt(area.sum() / N)
+
+
+def pair(s_pos, s_col, t_col, t_uv, rng):
+    """assign[i] = item dot that flies to target dot i: like colours, nearby places."""
     lw = np.array([0.3, 0.59, 0.11])
-    # contrast-stretch the item so its brightness range covers the face's
     sl, tl = (s_col * lw).sum(-1), (t_col * lw).sum(-1)
-    order = np.empty(N, int)
-    order[np.argsort(tl)] = np.argsort(sl)
-    assign = order                          # assign[i] = source index for target i
+    assign = np.empty(N, int)
+    assign[np.argsort(tl)] = np.argsort(sl)
     tcen = t_uv - t_uv.mean(0)
-    scen = (s_uv - s_uv.mean(0)) * 0.8
+    scen = s_pos[:, :2] - s_pos[:, :2].mean(0)
 
     def cost(i, j):
         return ((s_col[j] - t_col[i]) ** 2).sum(-1) + 0.08 * ((scen[j] - tcen[i]) ** 2).sum(-1)
@@ -106,34 +134,26 @@ def pair(item, t_col, t_uv, rng):
         d = cost(i, a2) + cost(k, a1) - cost(i, a1) - cost(k, a2)
         sw = d < 0
         assign[i[sw]], assign[k[sw]] = a2[sw], a1[sw]
-    return s_uv[assign], s_col[assign], s_dep[assign], CARD * step / 511.0
+    return assign
 
 
 def main():
     t_col, t_uv, face = target()
     rng = np.random.default_rng(7)
-    out_dir = os.path.join(ROOT, 'assets/catalogue/swirl')
+    out_dir = os.path.join(ROOT, MUSEUM, 'swirl')
     os.makedirs(out_dir, exist_ok=True)
-    previews = []
-    with open(os.path.join(ROOT, 'assets/catalogue/index.csv')) as f:
+    with open(os.path.join(ROOT, MUSEUM, 'index.csv')) as f:
         rows = list(csv.DictReader(f))
-    for n, r in enumerate(rows):
-        item = cv2.imread(os.path.join(ROOT, 'assets/catalogue', r['file']), cv2.IMREAD_UNCHANGED)
-        uv, col, dep, pitch = pair(item, t_col, t_uv, rng)
-        m = np.column_stack([uv, dep / 0.3, np.full(N, pitch / 0.05)])
+    for r in rows:
+        pos, col, pitch = sample_item(os.path.join(ROOT, MUSEUM, r['obj']),
+                                      os.path.join(ROOT, MUSEUM, r['tex']), rng)
+        a = pair(pos, col, t_col, t_uv, rng)
+        m = np.column_stack([pos[a] * 0.5 + 0.5, np.full(N, pitch / 0.05)])
         m = m.reshape(GRID, GRID, 4).clip(0, 1)[:, :, [2, 1, 0, 3]]
         cv2.imwrite(os.path.join(out_dir, r['id'] + '.png'), (m * 65535).astype(np.uint16))
-        if n < 8:
-            img = np.zeros((300, 200, 3), np.uint8)
-            x = ((face[:, 0] / 0.95 + 0.5) * 199).astype(int).clip(0, 199)
-            y = ((0.5 - face[:, 1] / 0.95) * 299).astype(int).clip(0, 299)
-            for xx, yy, c in zip(x, y, (col[:, ::-1] * 255).astype(np.uint8)):
-                img[yy:yy + 3, xx:xx + 3] = c
-            src = cv2.resize(item, (200, 200))
-            src = (src[:, :, :3] * (src[:, :, 3:] / 255.0)).astype(np.uint8)
-            previews.append(np.vstack([np.vstack([src, np.zeros((100, 200, 3), np.uint8)]), img]))
+        c = (col[a][:, ::-1] * 255).astype(np.uint8).reshape(GRID, GRID, 3)
+        cv2.imwrite(os.path.join(out_dir, r['id'] + '_col.png'), c)
         print(r['id'], round(pitch, 4))
-    cv2.imwrite('/Users/devin/work/swirl_preview.png', np.hstack(previews))
 
 
 if __name__ == '__main__':
