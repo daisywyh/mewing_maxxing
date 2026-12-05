@@ -2,18 +2,10 @@
 winner text and the post-fight countdown, as hud/out1..out4 (1280x1280,
 premultiplied alpha, laid over each cube face after the PS1 post).
 
-Fight state comes from the director (see docs/ARCHITECTURE.md, "hud"):
-  director/state  CHOP (or name/value table) with channels
-                  phase      0 intro, 1 fight, 2 result, 3 countdown
-                  phase_t    seconds since the phase started
-                  clock      fight seconds left
-                  countdown  seconds left before the next fight
-                  a_psl b_psl  PSL score 0..8 of fighter A / B
-                  winner     0 none yet, 1 A, 2 B
-                  round      fight number (1, 2, ...)
-                  streak     wins in a row of the current champion
-  director/names  table DAT, rows "a <name>" and "b <name>"
-Missing channels use defaults; without director/state the HUD runs its own
+Fight state comes from the director (docs/ARCHITECTURE.md, "Fight state"):
+director/state CHOP (phase_id, phase_time/left, round_left, winner, a_psl,
+b_psl, round) and director/state_table (a_name, b_name).
+Without director/state the HUD runs its own
 demo fight loop so it can be developed and checked on its own.
 
 Network inside hud/:
@@ -30,21 +22,23 @@ from .util import create, setp, Expr, wire, log
 
 RES = 1280
 PSL_MAX = 8.0
-INTRO, FIGHT, RESULT, COUNTDOWN = 0, 1, 2, 3
+INTRO, FIGHT, RESULT, COUNTDOWN, IMPLODE = 0, 1, 2, 3, 4
 DEMO_DUR = {INTRO: 4.0, FIGHT: 60.0, RESULT: 4.0, COUNTDOWN: 5.0}
 DEMO_NAMES = ('CERAMIC VASE', 'LEATHER LOAFER', 'BRASS LAMP', 'SILK BLOUSE',
               'GARDEN GNOME', 'WICKER CHAIR', 'TEA KETTLE', 'BOWLING BALL',
               'WALL CLOCK', 'CROCK POT', 'RECLINER', 'FLOOR RUG')
 
-# PSL tiers, low to high: (lower bound, label, rgb)
+# PSL tiers, low to high: (lower bound, label, rgb). Same cut-offs as
+# director.psl_tier.
 TIERS = (
     (0.0, 'SUBHUMAN', (0.55, 0.55, 0.60)),
+    (1.5, 'SUB5', (0.70, 0.60, 0.85)),
     (2.5, 'LTN', (0.40, 0.75, 1.00)),
     (3.5, 'MTN', (0.30, 1.00, 0.50)),
     (4.5, 'HTN', (1.00, 0.95, 0.20)),
     (5.5, 'CHADLITE', (1.00, 0.55, 0.10)),
     (6.5, 'CHAD', (1.00, 0.15, 0.20)),
-    (7.5, 'GIGACHAD', (1.00, 0.30, 1.00)),
+    (7.5, 'TERACHAD', (1.00, 0.30, 1.00)),
 )
 
 FACE_A_LEFT = (True, True, False, False)
@@ -382,37 +376,32 @@ def _demo_state(comp):
 
 
 def read_state(comp):
+    """Director state (docs/ARCHITECTURE.md, "Fight state") in HUD terms."""
     root = comp.parent()
     src = root.op('director/state')
-    if src is None:
+    if src is None or not src.isCHOP or src.chan('phase_id') is None:
         return _demo_state(comp)
-    s = {'phase': FIGHT, 'phase_t': 0.0, 'clock': 60.0, 'countdown': 0.0,
-         'a_psl': 4.0, 'b_psl': 4.0, 'winner': 0, 'round': 1, 'streak': 0}
-    try:
-        if src.isCHOP:
-            for k in s:
-                c = src.chan(k)
-                if c is not None:
-                    s[k] = c.eval()
-        elif src.isDAT:
-            for r in range(src.numRows):
-                k = src[r, 0].val
-                if k in s:
-                    try:
-                        s[k] = float(src[r, 1].val)
-                    except (TypeError, ValueError):
-                        pass
-    except Exception as e:  # noqa: BLE001
-        log('WARN hud read state', e)
-    s['phase'] = int(round(s['phase']))
-    s['winner'] = int(round(s['winner']))
-    names = root.op('director/names')
-    s['name_a'], s['name_b'] = 'FIGHTER A', 'FIGHTER B'
-    if names is not None and names.isDAT:
+
+    def ch(name, default=0.0):
+        c = src.chan(name)
+        return c.eval() if c is not None else default
+
+    phase = int(round(ch('phase_id', FIGHT)))
+    win = int(round(ch('winner', -1)))
+    s = {'phase': phase, 'phase_t': ch('phase_time'),
+         'phase_len': ch('phase_time') + ch('phase_left'),
+         'clock': ch('round_left', 60.0),
+         'countdown': ch('phase_left') if phase == COUNTDOWN else 0.0,
+         'a_psl': ch('a_psl', 4.0), 'b_psl': ch('b_psl', 4.0),
+         'winner': win + 1 if win >= 0 else 0,
+         'round': ch('round', 1), 'remaining': ch('remaining', 2),
+         'name_a': 'FIGHTER A', 'name_b': 'FIGHTER B'}
+    table = root.op('director/state_table')
+    if table is not None and table.isDAT:
         for who in ('a', 'b'):
-            cell = names[who, 1]
+            cell = table[who + '_name', 1]
             if cell is not None and cell.val:
-                s['name_' + who] = cell.val
+                s['name_' + who] = cell.val.replace('_', ' ').replace('-', ' ')
     return s
 
 
@@ -473,7 +462,7 @@ def update(comp):
     winner = s['winner']
     wname = s['name_a'] if winner == 1 else s['name_b']
     lname = s['name_b'] if winner == 1 else s['name_a']
-    intro_len = 4.0
+    intro_len = s.get('phase_len') or DEMO_DUR[INTRO]
     if phase == INTRO:
         title_a = 1.0 if pt < intro_len - 1.0 else max(0.0, 1.0 - (pt - (intro_len - 1.0)) * 6)
         title_s = _slam(pt)
@@ -502,6 +491,14 @@ def update(comp):
         if pt > 0.7:
             sub_a = min(1.0, (pt - 0.7) * 4)
             _set_text(comp, 'sub', '{} MOGS {}'.format(wname.upper(), lname.upper()))
+    elif phase == IMPLODE:
+        hud_a = max(0.0, 1.0 - pt * 2.0)
+        champ = s['name_a'] if s['a_psl'] >= s['b_psl'] else s['name_b']
+        _set_text(comp, 'center', 'K.O.')
+        center_a, center_s = min(1.0, pt * 3), _slam(pt, 0.25, 3.0)
+        shake = max(0.0, 1.0 - pt / 0.6) * 18
+        sub_a = 1.0
+        _set_text(comp, 'sub', '{} MOGGED THEM ALL'.format(champ.upper()))
     elif phase == COUNTDOWN:
         hud_a = max(0.0, 1.0 - pt * 2.0)
         n = int(math.ceil(max(s['countdown'], 0.0)))
@@ -525,5 +522,5 @@ def update(comp):
         _set_vec(g, 0, (va, vb, ta, tb))
         _set_vec(g, 1, (t, title_a, title_s, center_a))
         _set_vec(g, 2, (center_s, sub_a, hud_a, flash))
-        _set_vec(g, 3, (1.0 if FACE_A_LEFT[k - 1] else 0.0, winner if phase >= RESULT else 0, sx, sy))
+        _set_vec(g, 3, (1.0 if FACE_A_LEFT[k - 1] else 0.0, winner if phase in (RESULT, COUNTDOWN) else 0, sx, sy))
         _set_vec(g, 4, (tier_of(s['a_psl']), tier_of(s['b_psl']), pt, low))
