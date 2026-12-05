@@ -1,6 +1,6 @@
 // Mog Off fighters: obamify dots. One texel per dot.
 // in0 swirl map (rg = cutout uv, b = depth / 0.3, a = start pitch / 0.05)
-// in1 face target, in2 mog target (rgb = end pos * 0.5 + 0.5)
+// in1 face target, in2 mog target (rgb = end pos * 0.5 + 0.5, a = end size / 0.05)
 // uM: x morph 0 3D object -> 1 mog face, y grotesque, z implode, w time
 // uS: x seed, y card size, z end pitch
 // out rgb = position (head space), a = dot size
@@ -14,7 +14,8 @@ void main()
 {
 	ivec2 ij = ivec2(gl_FragCoord.xy);
 	vec4 m = texelFetch(sTD2DInputs[0], ij, 0);
-	vec3 pf = texelFetch(sTD2DInputs[1], ij, 0).rgb * 2.0 - 1.0;
+	vec4 tf = texelFetch(sTD2DInputs[1], ij, 0);
+	vec3 pf = tf.rgb * 2.0 - 1.0;
 	vec3 pm = texelFetch(sTD2DInputs[2], ij, 0).rgb * 2.0 - 1.0;
 	float h = hash(vec2(ij) + uS.x);
 	float h2 = hash(vec2(ij).yx + uS.x * 1.7);
@@ -42,7 +43,7 @@ void main()
 	p.xy += perp * arc * (0.04 + 0.12 * length(d)) * (h2 < 0.5 ? 1.0 : -0.6);
 	p.z += arc * (0.05 + 0.06 * h2);
 
-	float size = mix(s0, uS.z * 1.25, k) * (1.0 - 0.2 * arc);
+	float size = mix(s0, tf.a * 0.05 * 1.25, k) * (1.0 - 0.2 * arc);
 
 	float im = uM.z;
 	if (im > 0.0) {

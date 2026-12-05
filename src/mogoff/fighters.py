@@ -56,7 +56,7 @@ def build(comp, ctx):
     dotcol_frag = text_dat(comp, 'dotcol_frag', file='src/shaders/fighter_dotcol.frag',
                            x=-600, y=500)
     tgt = [create(comp, 'moviefileinTOP', n, -400, 350 - 100 * j, file=FACE + n + '.png',
-                  format='rgba16fixed') for j, n in enumerate(('target', 'target_mog'))]
+                  format='rgba16fixed', premultrgbbyalpha='off') for j, n in enumerate(('target', 'target_mog'))]
     for i, who in enumerate('ab'):
         y = -400 * i
         cut = create(comp, 'moviefileinTOP', 'cut_' + who, -200, y + 200,
