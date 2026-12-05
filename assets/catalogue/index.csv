@@ -1,43 +1,43 @@
-id,file,r,g,b,page
-p02_61,cutouts/p02_61.png,183,63,61,3
-p10_388,cutouts/p10_388.png,159,93,88,11
-p11_404,cutouts/p11_404.png,103,78,52,12
-p18_607,cutouts/p18_607.png,183,161,130,19
-p18_614,cutouts/p18_614.png,89,127,39,19
-p21_730,cutouts/p21_730.png,112,97,86,22
-p22_761,cutouts/p22_761.png,204,88,69,23
-p23_826,cutouts/p23_826.png,197,154,152,24
-p23_828,cutouts/p23_828.png,203,190,200,24
-p24_868,cutouts/p24_868.png,95,89,93,25
-p24_872,cutouts/p24_872.png,105,101,107,25
-p26_921,cutouts/p26_921.png,187,179,168,27
-p27_951,cutouts/p27_951.png,146,110,130,28
-p28_986,cutouts/p28_986.png,199,185,177,29
-p28_988,cutouts/p28_988.png,193,188,182,29
-p29_1020,cutouts/p29_1020.png,203,185,156,30
-p30_1055,cutouts/p30_1055.png,166,157,193,31
-p30_1087,cutouts/p30_1087.png,67,172,173,31
-p31_1147,cutouts/p31_1147.png,212,212,211,32
-p36_1292,cutouts/p36_1292.png,110,94,79,37
-p39_1809,cutouts/p39_1809.png,178,147,124,40
-p40_1918,cutouts/p40_1918.png,128,93,56,41
-p41_1990,cutouts/p41_1990.png,221,221,215,42
-p41_1998,cutouts/p41_1998.png,220,201,206,42
-p41_2006,cutouts/p41_2006.png,234,173,115,42
-p41_2008,cutouts/p41_2008.png,128,155,174,42
-p41_2014,cutouts/p41_2014.png,139,119,109,42
-p41_2026,cutouts/p41_2026.png,239,218,183,42
-p45_2108,cutouts/p45_2108.png,116,99,92,46
-p45_2110,cutouts/p45_2110.png,125,106,108,46
-p48_2256,cutouts/p48_2256.png,220,165,144,49
-p50_2333,cutouts/p50_2333.png,179,187,185,51
-p51_2401,cutouts/p51_2401.png,166,159,135,52
-p52_2444,cutouts/p52_2444.png,110,149,165,53
-p52_2446,cutouts/p52_2446.png,142,109,138,53
-p53_2470,cutouts/p53_2470.png,176,172,154,54
-p53_2488,cutouts/p53_2488.png,186,146,89,54
-p53_2492,cutouts/p53_2492.png,75,173,182,54
-p53_2496,cutouts/p53_2496.png,119,175,154,54
-p54_2515,cutouts/p54_2515.png,97,107,97,55
-p64_2814,cutouts/p64_2814.png,91,100,121,65
-p66_2873,cutouts/p66_2873.png,136,110,51,67
+id,name,file,r,g,b,page,source
+cardinal_throw_pillow,Cardinal Throw Pillow,cutouts/cardinal_throw_pillow.png,183,63,61,3,p02_61
+let_earth_receive_her_king,Let Earth Receive Her King,cutouts/let_earth_receive_her_king.png,159,93,88,11,p10_388
+a_christmas_carol_devotional,A Christmas Carol Devotional,cutouts/a_christmas_carol_devotional.png,103,78,52,12,p11_404
+embrace_of_peace_figurine,Embrace of Peace Figurine,cutouts/embrace_of_peace_figurine.png,183,161,130,19,p18_607
+evergreen_bough,Evergreen Bough,cutouts/evergreen_bough.png,89,127,39,19,p18_614
+lego_city_advent_calendar,LEGO City Advent Calendar,cutouts/lego_city_advent_calendar.png,112,97,86,22,p21_730
+apples_to_apples_bible_edition,Apples to Apples Bible Edition,cutouts/apples_to_apples_bible_edition.png,204,88,69,23,p22_761
+prayers_for_a_womans_heart,Prayers for a Woman's Heart,cutouts/prayers_for_a_womans_heart.png,197,154,152,24,p23_826
+favorite_bible_verses,Favorite Bible Verses,cutouts/favorite_bible_verses.png,203,190,200,24,p23_828
+holy_family_mug_box,Holy Family Mug Box,cutouts/holy_family_mug_box.png,95,89,93,25,p24_868
+holy_family_mug,Holy Family Mug,cutouts/holy_family_mug.png,105,101,107,25,p24_872
+cherub_figurines,Cherub Figurines,cutouts/cherub_figurines.png,187,179,168,27,p26_921
+squishy_cross,Squishy Cross,cutouts/squishy_cross.png,146,110,130,28,p27_951
+i_know_the_plans_stone,I Know the Plans Stone,cutouts/i_know_the_plans_stone.png,199,185,177,29,p28_986
+thankful_for_you_stone,Thankful for You Stone,cutouts/thankful_for_you_stone.png,193,188,182,29,p28_988
+praying_couple_figure,Praying Couple Figure,cutouts/praying_couple_figure.png,203,185,156,30,p29_1020
+be_still_and_know_pen,Be Still and Know Pen,cutouts/be_still_and_know_pen.png,166,157,193,31,p30_1055
+trust_in_the_lord_pen,Trust in the Lord Pen,cutouts/trust_in_the_lord_pen.png,67,172,173,31,p30_1087
+woman_of_god_bracelet,Woman of God Bracelet,cutouts/woman_of_god_bracelet.png,212,212,211,32,p31_1147
+full_armor_of_god_figurine,Full Armor of God Figurine,cutouts/full_armor_of_god_figurine.png,110,94,79,37,p36_1292
+evangecube,EvangeCube,cutouts/evangecube.png,178,147,124,40,p39_1809
+on_wings_like_eagles_wallet,On Wings Like Eagles Wallet,cutouts/on_wings_like_eagles_wallet.png,128,93,56,41,p40_1918
+grace_butterfly_mug,Grace Butterfly Mug,cutouts/grace_butterfly_mug.png,221,221,215,42,p41_1990
+floral_inspirations_mug,Floral Inspirations Mug,cutouts/floral_inspirations_mug.png,220,201,206,42,p41_1998
+grateful_mug,Grateful Mug,cutouts/grateful_mug.png,234,173,115,42,p41_2006
+thankful_mug,Thankful Mug,cutouts/thankful_mug.png,128,155,174,42,p41_2008
+lighthouse_mug,Lighthouse Mug,cutouts/lighthouse_mug.png,139,119,109,42,p41_2014
+hope_butterfly_mug,Hope Butterfly Mug,cutouts/hope_butterfly_mug.png,239,218,183,42,p41_2026
+praying_woman_figure,Praying Woman Figure,cutouts/praying_woman_figure.png,116,99,92,46,p45_2108
+he_guides_sailboat,He Guides Sailboat,cutouts/he_guides_sailboat.png,125,106,108,46,p45_2110
+birthday_bounty_card,Birthday Bounty Card,cutouts/birthday_bounty_card.png,220,165,144,49,p48_2256
+the_chosen_bible_study_set,The Chosen Bible Study Set,cutouts/the_chosen_bible_study_set.png,179,187,185,51,p50_2333
+gel_bible_highlighters,Gel Bible Highlighters,cutouts/gel_bible_highlighters.png,166,159,135,52,p51_2401
+faith_bible_cover,Faith Bible Cover,cutouts/faith_bible_cover.png,110,149,165,53,p52_2444
+grace_bible_cover,Grace Bible Cover,cutouts/grace_bible_cover.png,142,109,138,53,p52_2446
+bible_promises_calendar,Bible Promises Calendar,cutouts/bible_promises_calendar.png,176,172,154,54,p53_2470
+in_the_morning_i_pray_calendar,In the Morning I Pray Calendar,cutouts/in_the_morning_i_pray_calendar.png,186,146,89,54,p53_2488
+how_happiness_happens_calendar,How Happiness Happens Calendar,cutouts/how_happiness_happens_calendar.png,75,173,182,54,p53_2492
+praying_woman_calendar,Praying Woman Calendar,cutouts/praying_woman_calendar.png,119,175,154,54,p53_2496
+be_still_and_know_planner,Be Still and Know Planner,cutouts/be_still_and_know_planner.png,97,107,97,55,p54_2515
+woman_of_faith_tote,Woman of Faith Tote,cutouts/woman_of_faith_tote.png,91,100,121,65,p64_2814
+meek_as_a_mustang,Meek as a Mustang,cutouts/meek_as_a_mustang.png,136,110,51,67,p66_2873

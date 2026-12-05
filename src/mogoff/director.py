@@ -109,7 +109,7 @@ _catalogue = None
 
 
 def catalogue():
-    """Catalogue items as dicts (id, file, ...) from assets/catalogue/index.csv,
+    """Catalogue items as dicts (id, name, file, ...) from assets/catalogue/index.csv,
     in roster order. Falls back to config.CATALOGUE_ITEMS or generic names."""
     global _catalogue
     if _catalogue is None:
@@ -124,7 +124,7 @@ def catalogue():
         if not items:
             names = getattr(C, 'CATALOGUE_ITEMS', None) or [
                 'ITEM {:02d}'.format(i + 1) for i in range(DEFAULT_ROSTER)]
-            items = [{'id': str(n), 'file': ''} for n in names]
+            items = [{'id': str(n), 'name': str(n), 'file': ''} for n in names]
         _catalogue = items
     return _catalogue
 
@@ -135,7 +135,7 @@ def _roster_size():
 
 def _item_name(i):
     items = catalogue()
-    return items[i]['id'] if 0 <= i < len(items) else ''
+    return (items[i].get('name') or items[i]['id']) if 0 <= i < len(items) else ''
 
 
 def _item_file(i):

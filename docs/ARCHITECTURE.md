@@ -113,10 +113,11 @@ and the roster resets. Timings, roster size, Skip and Restart are on the
 | `remaining` | items not yet eliminated |
 
 `director/state_table` (DAT, `name value` rows) has the same values as
-text plus `phase` (name), `a_name`, `b_name`, `a_tier`, `b_tier` (PSL
-tier label) and `winner_name`. `director/roster` (DAT) has one row per
+text plus `phase` (name), `a_name`, `b_name` (the items' real names from
+the csv `name` column), `a_tier`, `b_tier` (PSL tier label) and `winner_name`. `director/roster` (DAT) has one row per
 catalogue item, in the order of `assets/catalogue/index.csv`: `id name
-file status wins`; `name`/`file` are the csv's `id`/`file`, `status` is
+file status wins`; `id` is the row index, `name`/`file` are the csv's
+`name` (the real catalogue object, e.g. `Cardinal Throw Pillow`) and `file`, `status` is
 `crowd`, `fighting` or `out` (the crowd hides `out` items). `a_item` /
 `b_item` index this table.
 
