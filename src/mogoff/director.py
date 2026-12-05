@@ -18,7 +18,7 @@ Outputs (all inside /project1/mogoff/director, see docs/ARCHITECTURE.md):
   fighters   CHOP  a_tx a_ty a_tz a_ry b_tx b_ty b_tz b_ry shake (contract)
   state      CHOP  fight state for the HUD, faces and crowd (FIGHT_STATE)
   state_table DAT  the same as name/value text rows, plus item names
-  roster     DAT   one row per catalogue item: id name status wins
+  roster     DAT   one row per catalogue item: id name file status wins
 """
 import math
 import random
@@ -97,22 +97,51 @@ def _custom_pars(comp):
         p.default, p.normMin, p.normMax, p.min, p.clampMin = default, 0, hi, 0, True
         p.val = default
     p = page.appendInt('Rostersize', label='Roster Size')[0]
-    p.default, p.normMin, p.normMax, p.min, p.clampMin = _roster_size(), 2, 64, 2, True
+    p.default, p.normMin, p.normMax, p.min, p.clampMin = _roster_size(), 2, _roster_size(), 2, True
+    p.max, p.clampMax = _roster_size(), True
     p.val = p.default
     page.appendPulse('Skip', label='Skip To Next Phase')
     page.appendPulse('Restart', label='Restart Tournament')
 
 
+CATALOGUE_CSV = 'assets/catalogue/index.csv'
+_catalogue = None
+
+
+def catalogue():
+    """Catalogue items as dicts (id, file, ...) from assets/catalogue/index.csv,
+    in roster order. Falls back to config.CATALOGUE_ITEMS or generic names."""
+    global _catalogue
+    if _catalogue is None:
+        items = []
+        try:
+            import csv
+            import os
+            path = os.path.join(td.project.folder, CATALOGUE_CSV)
+            with open(path, newline='') as f:
+                items = [dict(r) for r in csv.DictReader(f)]
+        except Exception:  # noqa: BLE001
+            items = []
+        if not items:
+            names = getattr(C, 'CATALOGUE_ITEMS', None) or [
+                'ITEM {:02d}'.format(i + 1) for i in range(DEFAULT_ROSTER)]
+            items = [{'id': str(n), 'file': ''} for n in names]
+        _catalogue = items
+    return _catalogue
+
+
 def _roster_size():
-    names = getattr(C, 'CATALOGUE_ITEMS', None)
-    return len(names) if names else DEFAULT_ROSTER
+    return len(catalogue())
 
 
 def _item_name(i):
-    names = getattr(C, 'CATALOGUE_ITEMS', None)
-    if names and 0 <= i < len(names):
-        return str(names[i])
-    return 'ITEM {:02d}'.format(i + 1) if i >= 0 else ''
+    items = catalogue()
+    return items[i]['id'] if 0 <= i < len(items) else ''
+
+
+def _item_file(i):
+    items = catalogue()
+    return items[i].get('file', '') if 0 <= i < len(items) else ''
 
 
 def build(comp, ctx):
@@ -150,7 +179,7 @@ def _par(comp, name, default):
 
 
 def _new_tournament(comp, st):
-    n = max(2, int(_par(comp, 'Rostersize', _roster_size())))
+    n = max(2, min(_roster_size(), int(_par(comp, 'Rostersize', _roster_size()))))
     st['rng'] = st.get('rng') or _rng(comp)
     st['n'] = n
     st['status'] = ['crowd'] * n
@@ -482,8 +511,9 @@ def _write_tables(comp, st, vals):
         _set_rows(t, rows)
     r = comp.op('roster')
     if r is not None:
-        rows = [['id', 'name', 'status', 'wins']]
-        rows += [[str(i), _item_name(i), s, str(st['wins'][i])] for i, s in enumerate(st['status'])]
+        rows = [['id', 'name', 'file', 'status', 'wins']]
+        rows += [[str(i), _item_name(i), _item_file(i), s, str(st['wins'][i])]
+                 for i, s in enumerate(st['status'])]
         _set_rows(r, rows)
 
 

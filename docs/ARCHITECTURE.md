@@ -108,9 +108,10 @@ and the roster resets. Timings, roster size, Skip and Restart are on the
 `director/state_table` (DAT, `name value` rows) has the same values as
 text plus `phase` (name), `a_name`, `b_name`, `a_tier`, `b_tier` (PSL
 tier label) and `winner_name`. `director/roster` (DAT) has one row per
-catalogue item: `id name status wins`, `status` is `crowd`, `fighting` or
-`out` (the crowd hides `out` items). Item names come from
-`config.CATALOGUE_ITEMS` when it exists, else `ITEM 01`..`ITEM 24`.
+catalogue item, in the order of `assets/catalogue/index.csv`: `id name
+file status wins`; `name`/`file` are the csv's `id`/`file`, `status` is
+`crowd`, `fighting` or `out` (the crowd hides `out` items). `a_item` /
+`b_item` index this table.
 
 ### fighters (3D faces and morphs)
 
