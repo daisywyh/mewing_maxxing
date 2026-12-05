@@ -14,9 +14,9 @@ def face_transform(i):
     """(tx, ty, tz, ry, fov, near) for cube face i (0-based)."""
     yaw = 90.0 * i
     half = C.RING_HALF
-    d = C.CUBE_EYE * half
+    d = half / math.tan(math.radians(C.CUBE_FOV / 2.0))
     r = half + d
-    y = C.CUBE_BOTTOM + half
+    y = C.CAM_Y
     a = math.radians(yaw)
     fov = math.degrees(2.0 * math.atan(half / d))
     return (r * math.sin(a), y, r * math.cos(a), yaw, fov,

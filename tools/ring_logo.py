@@ -14,6 +14,8 @@ FONT = os.path.join(ROOT, 'assets', 'ring', 'fonts', 'RussoOne-Regular.ttf')
 OUT = os.path.join(ROOT, 'assets', 'ring', 'logo.png')
 
 S = 1024                       # texture size, covers the whole canvas
+APRON = (204, 15, 26)          # config.COL_APRON
+APRON_OUT = os.path.join(os.path.dirname(OUT), 'apron.png')
 APRON_HALF = 3.0                # config.APRON_HALF: the canvas is 2x this wide
 CANVAS = (33, 77, 217)         # config.COL_CANVAS
 NAVY = (14, 18, 60)
@@ -97,18 +99,25 @@ def main():
     for sx in (-1, 1):
         for sy in (-1, 1):
             star(d, c + sx * 2.22 * pm, c + sy * 2.22 * pm, 0.26 * pm, GOLD)
-    # band 1.65..2.65 m from the centre; stretched in depth for the low view
-    inner, outer = 1.65 * pm, 2.65 * pm
-    w = word('MOG OFF', 150, RED, WHITE, 10, shadow=12)
-    hgt = int(outer - inner)
-    wid = min(int(2 * inner) - 8, int(w.width * hgt / (w.height * 1.45)))
-    w = w.resize((wid, hgt), Image.LANCZOS)
-    layer = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    paste_center(layer, w, c, c + (inner + outer) / 2)
-    for rot in (0, 90, 180, 270):
-        im.alpha_composite(layer.rotate(rot, resample=Image.BICUBIC))
     im.convert('RGB').save(OUT)
-    print('wrote', OUT, wid, hgt)
+    print('wrote', OUT)
+    apron()
+
+
+def apron():
+    """Banner for the ring apron (the skirt under the canvas), one per side,
+    facing its camera: 6 m x 1 m."""
+    W, H = 1536, 256
+    im = Image.new('RGBA', (W, H), APRON + (255,))
+    d = ImageDraw.Draw(im)
+    for y0, y1, col in ((0, 14, GOLD), (14, 22, BLACK), (H - 22, H - 14, BLACK), (H - 14, H, GOLD)):
+        d.rectangle((0, y0, W, y1), fill=col)
+    w = word('MOG OFF', 170, WHITE, NAVY, 12, shadow=12)
+    paste_center(im, w, W / 2, H / 2)
+    for x in (W * 0.16, W * 0.84):
+        star(d, x, H / 2, 52, GOLD)
+    im.convert('RGB').save(APRON_OUT)
+    print('wrote', APRON_OUT)
 
 
 if __name__ == '__main__':

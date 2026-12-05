@@ -74,6 +74,9 @@ def build(root):
     # edges would flicker along the screen borders and seams.
     m_canvas = mat('canvas', (1, 1, 1), tex=canvas_tex, affine=True, snap=False)
     m_apron = mat('apron', C.COL_APRON, unlit=True, snap=False)
+    apron_tex = create(texs, 'moviefileinTOP', 'apron_logo', 0, -150,
+                       file=asset('assets/ring/apron.png'))
+    m_apron_logo = mat('apron_logo', (1, 1, 1), tex=apron_tex, unlit=True, snap=False)
     m_post = mat('post', C.COL_POST, snap=False)
     m_ropes = [mat('rope{}'.format(i), c, snap=False) for i, c in enumerate(C.COL_ROPES)]
     m_red = mat('pad_red', C.COL_PAD_RED, snap=False)
@@ -92,7 +95,19 @@ def build(root):
 
     # Platform (apron skirt) and canvas top
     g = geo(s, 'ring_platform', 0, 0, material=m_apron)
-    _boxes(g, [(0, Y / 2.0 - 0.02, 0, A * 2, Y - 0.04, A * 2)])
+    _boxes(g, [(0, Y / 2.0 - 0.02, 0, A * 2 - 0.02, Y - 0.04, A * 2 - 0.02)])
+    # MOG OFF banner on the apron, one on the glass of each side
+    g = geo(s, 'ring_apron_logo', 0, 150, material=m_apron_logo)
+    merge = create(g, 'mergeSOP', 'merge', 400, 0)
+    for k in range(4):
+        q = create(g, 'gridSOP', 'banner{}'.format(k), 0, -k * 110, orient='xy',
+                   sizex=2 * A, sizey=Y - 0.04, rows=2, cols=2)
+        a = math.radians(90 * k)
+        x = create(g, 'transformSOP', 'place{}'.format(k), 200, -k * 110, ry=90 * k,
+                   tx=A * math.sin(a), ty=Y / 2.0 - 0.02, tz=A * math.cos(a))
+        x.inputConnectors[0].connect(q)
+        merge.inputConnectors[k].connect(x)
+    flag_out(merge)
     g = geo(s, 'ring_canvas', 0, -150, material=m_canvas)
     grid = create(g, 'gridSOP', 'grid', 0, 0, orient='zx', sizex=A * 2, sizey=A * 2,
                   rows=24, cols=24, ty=Y)

@@ -22,7 +22,11 @@ ROPE_RADIUS = 0.035
 POST_HALF = 0.15
 
 # Fighters (floating heads)
-HEAD_Y = CANVAS_Y + 1.35  # default head centre height
+# Fighters stand on the canvas. FIGHTER_HEIGHT is fighters.SIZE; HEAD_Y is the
+# fighter COMP ty (its unit model scales about a pivot at y = -0.48).
+FIGHTER_HEIGHT = 3.5
+FIGHTER_BASE = CANVAS_Y + 0.05
+HEAD_Y = FIGHTER_BASE + 0.48 + 0.02 * FIGHTER_HEIGHT
 HEAD_RADIUS = 0.45
 ORBIT_RADIUS = 1.15       # default distance of each head from ring centre
 
@@ -30,7 +34,7 @@ ORBIT_RADIUS = 1.15       # default distance of each head from ring centre
 BLEACHER_START = 7.0      # distance from centre to the first bleacher row
 BLEACHER_ROWS = 5
 BLEACHER_STEP_DEPTH = 0.9
-BLEACHER_STEP_RISE = 0.5
+BLEACHER_STEP_RISE = 0.2   # low stands, so the crowd sits below the fighters
 BLEACHER_LENGTH = 16.0
 SEAT_SPACING = 1.1
 SKY_RADIUS = 80.0
@@ -41,8 +45,10 @@ SKY_RADIUS = 80.0
 # on the screen edges and the near ropes lie on the glass. Face k looks in
 # from yaw 90*(k-1): side 1 from +Z, 2 from +X, 3 from -Z, 4 from -X, so the
 # right edge of face k meets the left edge of face k+1 at a shared post.
-CUBE_BOTTOM = CANVAS_Y - 0.3   # world height of each face's bottom edge
-CUBE_EYE = 3.5                 # viewer distance behind the glass, in face half-widths
+# Side-on fighting-game view: level (pitch 0) at the fighters' mid height, long
+# lens pulled back to flatten perspective.
+CAM_Y = FIGHTER_BASE + FIGHTER_HEIGHT / 2.0
+CUBE_FOV = 27.0                # vertical = horizontal FOV, degrees
 CUBE_DEPTH = 0.06              # keep geometry this far in front of the glass (ropes)
 
 # Palette (linear-ish 0..1)
