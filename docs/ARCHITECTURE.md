@@ -87,7 +87,7 @@ round state for the HUD as further channels or a table in `director/`.
 #### Fight state (implemented in `director.py`)
 
 Endless rounds: `title` (3 s, heads square up, challenger drops in) ->
-`fight` (60 s of circling, lunges, hits) -> `ko` (4 s, random winner, loser
+`fight` (60 s of circling, lunges, hits; the fight line stays near 45 degrees, `FIGHT_AXIS` +- `FIGHT_SWAY`, so every face sees both heads) -> `ko` (4 s, random winner, loser
 knocked down) -> `countdown` (5 s) -> next round. The winner keeps its
 corner (A or B) and meets a random item from the crowd; the loser is out for
 good. When the crowd is empty the champion implodes alone (`implode`, 6 s)
