@@ -121,14 +121,15 @@ the camera framing. Use `ctx['make_mat'](comp, name, color, tex=top,
 affine=True)` for the PS1 look, or any MAT. Everything under
 `fighters/*` is rendered by all four cameras.
 
-Implemented in `fighters.py`: each head is 64x64 instanced points that fly
-from the catalogue cutout (a flat card) to the mewing face, plus a shell
-for the back of the head. Optional channels in `director/fighters` drive it
-(missing ones fall back to a built-in demo cycle):
-`a_item b_item` (row of `assets/catalogue/index.csv`, wraps),
-`a_morph b_morph` (0 item -> 1 mewing face), `a_grot b_grot` (grotesque),
-`a_implode b_implode` (crumple to a ball). Morph data is precomputed by
-`tools/morph_maps.py` into `assets/catalogue/morph/` and `assets/face/`.
+Implemented in `fighters.py`: each head is one sculpted face mesh
+(`assets/face/{card,face,mog}.obj`, built by `tools/face_mesh.py` from the
+mewing reference) blended card -> face -> mog, skinned by a GLSL TOP that
+turns the catalogue cutout into the mewing face photo with the item's colours
+soaked in, plus a hair-coloured shell for the back of the head. Optional
+channels in `director/fighters` drive it: `a_item b_item` (row of
+`assets/catalogue/index.csv`, wraps), `a_morph b_morph` (0 item -> 1 face),
+`a_grot b_grot` (mog exaggeration), `a_implode b_implode`. Without them it
+follows `director/state` (a_item, a_mog, a_wins, a_vis, implode phase).
 
 ### crowd (catalogue cutouts)
 

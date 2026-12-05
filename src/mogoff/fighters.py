@@ -1,22 +1,20 @@
-"""fighters plug-in: two catalogue items that morph into the mewing face.
+"""fighters plug-in: two catalogue items that become the mewing (mog) face.
 
-Each head is a cloud of GRID x GRID points (instanced boxes). Point i flies
-from its pixel on the catalogue cutout (a flat card) to target i on the
-mewing face (assets/face/target.png); the pairing is precomputed per item
-by tools/morph_maps.py (assets/catalogue/morph/<id>.png), so the item's own
-colours rebuild the face (obamify). A textured back-of-head shell grows in
-behind the face.
+Each head is one sculpted face mesh (assets/face/*.obj from
+tools/face_mesh.py) blended card -> face -> mog with a Blend SOP. The skin
+(GLSL TOP) starts as the catalogue cutout on a flat card and becomes the
+mewing face photo with the item's colours and pattern soaked in. A shell
+grows in as the back of the head.
 
 Driven by optional channels in director/fighters (0..1 unless noted):
   a_item b_item        row in assets/catalogue/index.csv (int, wraps)
   a_morph b_morph      0 catalogue item -> 1 mewing face
-  a_grot b_grot        grotesque exaggeration (lips, brow, hollow cheeks, jaw)
-  a_implode b_implode  crumple and collapse into a small ball
+  a_grot b_grot        mog exaggeration (jaw, chin, brow, hollow cheeks)
+  a_implode b_implode  crumple and collapse
 Without them it follows director/state (a_item, a_mog, a_wins -> grotesque,
 a_vis, implode phase -> implode), and without that a built-in demo cycle.
 """
 import csv
-import math
 import os
 import random
 
@@ -24,13 +22,12 @@ import td
 
 from . import config as C
 from .lib import make_ps1_mat
-from .util import create, geo, flag_out, setp, Expr, text_dat, log
+from .util import create, geo, flag_out, setp, Expr, text_dat
 
-GRID = 64
-CARD_SIZE = 0.9
-POINT_SIZE = 0.021
 DEMO_PERIOD = 16.0
 CAT = 'assets/catalogue/'
+FACE = 'assets/face/'
+HAIR = (0.16, 0.10, 0.07)
 
 UPDATE_EXEC = '''import mogoff.fighters
 def onFrameStart(frame):
@@ -42,11 +39,8 @@ _items = []
 
 def load_items():
     del _items[:]
-    path = os.path.join(td.project.folder, CAT, 'index.csv')
-    with open(path) as f:
-        for r in csv.DictReader(f):
-            if os.path.exists(os.path.join(td.project.folder, CAT, 'morph', r['id'] + '.png')):
-                _items.append(r)
+    with open(os.path.join(td.project.folder, CAT, 'index.csv')) as f:
+        _items.extend(csv.DictReader(f))
     return _items
 
 
@@ -55,49 +49,45 @@ def build(comp, ctx):
     if not items:
         raise RuntimeError('no catalogue items in ' + CAT)
     chop = ctx['fighters_chop']
-    pos_frag = text_dat(comp, 'pos_frag', file='src/shaders/fighter_pos.frag', x=-600, y=200)
-    col_frag = text_dat(comp, 'col_frag', file='src/shaders/fighter_col.frag', x=-600, y=50)
-    target = create(comp, 'moviefileinTOP', 'target', -400, 200,
-                    file='assets/face/target.png', format='rgba16fixed',
-                    premultrgbbyalpha='off')
+    skin_frag = text_dat(comp, 'skin_frag', file='src/shaders/fighter_skin.frag', x=-600, y=200)
+    photo = create(comp, 'moviefileinTOP', 'face_photo', -400, 200,
+                   file=FACE + 'face_crop.png', premultrgbbyalpha='off')
+    meshes = [create(comp, 'fileinSOP', 'mesh_' + n, -400, 50 - 100 * j, file=FACE + n + '.obj')
+              for j, n in enumerate(('card', 'face', 'mog'))]
     for i, who in enumerate('ab'):
-        y = -300 * i
+        y = -400 * i
         W = who.upper()
-        cut = create(comp, 'moviefileinTOP', 'cut_' + who, -400, y - 100,
+        cut = create(comp, 'moviefileinTOP', 'cut_' + who, -200, y + 200,
                      file=CAT + items[0]['file'])
-        mp = create(comp, 'moviefileinTOP', 'map_' + who, -400, y - 200,
-                    file=CAT + 'morph/' + items[0]['id'] + '.png', format='rgba16fixed')
-        pos = create(comp, 'glslTOP', 'pos_' + who, -200, y - 100, pixeldat=pos_frag.path,
-                     format='rgba32float', outputresolution='custom',
-                     resolutionw=GRID, resolutionh=GRID,
-                     vec0name='uM', vec1name='uS', vec1valuex=17.0 * (i + 1),
-                     vec1valuey=CARD_SIZE)
-        pos.inputConnectors[0].connect(mp)
-        pos.inputConnectors[1].connect(target)
-        col = create(comp, 'glslTOP', 'col_' + who, -200, y - 200, pixeldat=col_frag.path,
-                     format='rgba8fixed', outputresolution='custom',
-                     resolutionw=GRID, resolutionh=GRID, vec0name='uM')
-        col.inputConnectors[0].connect(mp)
-        col.inputConnectors[1].connect(cut)
+        skin = create(comp, 'glslTOP', 'skin_' + who, 0, y + 200, pixeldat=skin_frag.path,
+                      format='rgba8fixed', outputresolution='custom',
+                      resolutionw=512, resolutionh=768, vec0name='uM', vec1name='uC')
+        skin.inputConnectors[0].connect(cut)
+        skin.inputConnectors[1].connect(photo)
+        m = make_ps1_mat(comp, 'mat_face_' + who, (1, 1, 1), tex=skin, affine=True,
+                         x=200, y=y + 200)
 
-        m = make_ps1_mat(comp, 'mat_pts_' + who, (1, 1, 1), x=0, y=y - 200)
-        g = geo(comp, 'fighter' + W, 200, y - 100, material=m)
+        g = geo(comp, 'fighter' + W, 400, y, material=m)
         _bind(g, chop, who)
-        box = create(g, 'boxSOP', 'pt', 0, 0, sizex=POINT_SIZE, sizey=POINT_SIZE,
-                     sizez=POINT_SIZE)
-        flag_out(box)
-        setp(g, instancing=True, instanceop=pos.path, instancetx='r', instancety='g',
-             instancetz='b', instancecolorop=col.path, instancecolormode='replace',
-             instancer='r', instanceg='g', instanceb='b')
+        ins = []
+        for j, src in enumerate(meshes):
+            s = create(g, 'selectSOP', 'in_' + src.name[5:], 0, -100 * j, sop=src.path)
+            ins.append(s)
+        blend = create(g, 'blendSOP', 'blend', 200, -100, diff=True)
+        for j, s in enumerate(ins):
+            blend.inputConnectors[j].connect(s)
+        facet = create(g, 'facetSOP', 'normals', 400, -100, postnml=True)
+        facet.inputConnectors[0].connect(blend)
+        flag_out(facet)
 
-        sm = make_ps1_mat(comp, 'mat_shell_' + who, _rgb(items[0]), x=0, y=y - 300)
-        s = geo(comp, 'shell' + W, 200, y - 250, material=sm)
+        sm = make_ps1_mat(comp, 'mat_shell_' + who, HAIR, x=200, y=y + 50)
+        s = geo(comp, 'shell' + W, 400, y - 150, material=sm)
         _bind(s, chop, who)
-        sph = create(s, 'sphereSOP', 'shell', 0, 0, type='poly', freq=3,
-                     radx=0.31, rady=0.43, radz=0.3, tz=-0.07)
+        sph = create(s, 'sphereSOP', 'shell', 0, 0, type='poly', freq=4,
+                     radx=0.29, rady=0.42, radz=0.3, tz=-0.08, ty=0.03)
         flag_out(sph)
 
-    ex = create(comp, 'executeDAT', 'fighters_update', 400, 0)
+    ex = create(comp, 'executeDAT', 'fighters_update', 600, 0)
     ex.text = UPDATE_EXEC
     setp(ex, framestart=True, active=True)
     comp.store('items', {'a': -1, 'b': -1})
@@ -105,7 +95,7 @@ def build(comp, ctx):
 
 
 def _rgb(r):
-    return tuple((int(r[c]) / 255.0) ** 1.6 * 0.8 for c in 'rgb')
+    return tuple(int(r[c]) / 255.0 for c in 'rgb')
 
 
 def _bind(g, chop, who):
@@ -125,7 +115,7 @@ def _demo(t, who, seed):
     return item, ramp(2.0, 6.0), ramp(7.0, 11.0), ramp(12.0, 14.5)
 
 
-def _from_state(st, who, t):
+def _from_state(st, who):
     """Map director/state (fight loop) to item, morph, grot, implode, vis."""
     def ch(n, d=0.0):
         c = st[n]
@@ -153,9 +143,12 @@ def update(comp):
     if not _items:
         load_items()
     current = comp.fetch('items', {'a': -1, 'b': -1})
+    override = comp.fetch('override', None, search=False)
     for who in 'ab':
-        if state is not None:
-            vals = list(_from_state(state, who, t))
+        if override is not None:
+            vals = list(override) + [1.0]
+        elif state is not None:
+            vals = list(_from_state(state, who))
         else:
             vals = list(_demo(t, who, seed)) + [1.0]
         for j, name in enumerate(('item', 'morph', 'grot', 'implode')):
@@ -163,26 +156,29 @@ def update(comp):
             if c is not None:
                 vals[j] = float(c.eval())
         item, morph, grot, implode, vis = vals
+        if override is not None and who == 'b':
+            item += 7
         idx = int(item) % len(_items)
+        skin = comp.op('skin_' + who)
         if idx != current.get(who):
             r = _items[idx]
             comp.op('cut_' + who).par.file = CAT + r['file']
-            comp.op('map_' + who).par.file = CAT + 'morph/' + r['id'] + '.png'
-            m = comp.op('mat_shell_' + who)
-            m.par.vec0valuex, m.par.vec0valuey, m.par.vec0valuez = _rgb(r)
+            skin.par.vec1valuex, skin.par.vec1valuey, skin.par.vec1valuez = _rgb(r)
             current[who] = idx
-        for name in ('pos_', 'col_'):
-            o = comp.op(name + who)
-            o.par.vec0valuex, o.par.vec0valuey = morph, grot
-            o.par.vec0valuez, o.par.vec0valuew = implode, t
-        comp.op('fighter' + who.upper()).par.scale = vis
-        k = min(1.0, max(0.0, (morph - 0.35) / 0.5))
-        k = k * k * (3 - 2 * k) * (1.0 - min(1.0, implode * 2.5)) * vis
-        s = comp.op('shell' + who.upper())
-        s.par.sx = k * (1.0 + 0.2 * grot)
+        skin.par.vec0valuex, skin.par.vec0valuey = morph, grot
+        W = who.upper()
+        g = comp.op('fighter' + W)
+        b = g.op('blend')
+        b.par.input1weight = morph * (1.0 - grot)
+        b.par.input2weight = morph * grot
+        im = implode * implode
+        g.par.scale = vis * (1.0 - im)
+        g.par.rz = 900.0 * im
+        g.par.rx = 30.0 * implode * (1.0 - im) * ((t * 7.0) % 2.0 - 1.0)
+        k = min(1.0, max(0.0, (morph - 0.4) / 0.45))
+        k = k * k * (3 - 2 * k) * vis * (1.0 - im)
+        s = comp.op('shell' + W)
+        s.par.sx = k * (1.0 + 0.25 * grot)
         s.par.sy = s.par.sz = k
+        s.par.rz = g.par.rz.eval()
     comp.store('items', current)
-
-
-def item_count():
-    return len(_items) or len(load_items())
