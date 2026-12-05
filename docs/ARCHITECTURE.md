@@ -13,7 +13,7 @@ src/mogoff/
   scene.py              ring, arena, bleachers, truss, sky, lights, seats table
   rig.py                four cameras, placed every frame from director/fighters
   output.py             render -> PS1 post -> HUD over -> side1..4, strip, window
-  director.py           PLUG-IN: fight loop / timing (placeholder: orbiting heads)
+  director.py           PLUG-IN: fight loop, random winner, rounds, fight state
   fighters.py           PLUG-IN: the two fighters (placeholder: spheres)
   crowd.py              PLUG-IN: catalogue audience (placeholder: boxes on seats)
   hud.py                PLUG-IN: HUD overlays (placeholder: side labels)
@@ -76,6 +76,42 @@ the placeholder fighters read only this CHOP. Defaults: heads at
 canvas top at `CANVAS_Y` (1.0), ropes at +-`RING_HALF` (3.0). Keep heads
 inside +-2.4. Use `op('/project1/mogoff').par.Seed` for randomness. Expose
 round state for the HUD as further channels or a table in `director/`.
+
+#### Fight state (implemented in `director.py`)
+
+Endless rounds: `title` (3 s, heads square up, challenger drops in) ->
+`fight` (60 s of circling, lunges, hits) -> `ko` (4 s, random winner, loser
+knocked down) -> `countdown` (5 s) -> next round. The winner keeps its
+corner (A or B) and meets a random item from the crowd; the loser is out for
+good. When the crowd is empty the champion implodes alone (`implode`, 6 s)
+and the roster resets. Timings, roster size, Skip and Restart are on the
+**Fight** page of `director/`. `Seed` 0 gives a different show each run.
+
+`director/state` (CHOP, one sample):
+
+| channel | meaning |
+| --- | --- |
+| `phase_id` | 0 title, 1 fight, 2 ko, 3 countdown, 4 implode |
+| `phase_time` / `phase_left` | seconds into / left in the current phase |
+| `round` | round number, from 1 |
+| `round_time` / `round_left` | fight clock (0..60 / 60..0), holds after the fight |
+| `countdown` | whole seconds left in the countdown (5..1), else 0 |
+| `winner` | -1 undecided, 0 corner A won, 1 corner B won |
+| `a_item` / `b_item` | roster id of the item in each corner |
+| `a_wins` / `b_wins` | consecutive wins (make the champion more grotesque) |
+| `a_psl` / `b_psl` | PSL score 0..8 for the health bars |
+| `a_mog` / `b_mog` | morph amount 0..1, item -> mewing face |
+| `a_vis` / `b_vis` | presence 0..1: challenger fades in, loser fades out |
+| `a_hit` / `b_hit` | 0..1 pulse when that corner lands a hit |
+| `remaining` | items not yet eliminated |
+
+`director/state_table` (DAT, `name value` rows) has the same values as
+text plus `phase` (name), `a_name`, `b_name`, `a_tier`, `b_tier` (PSL
+tier label) and `winner_name`. `director/roster` (DAT) has one row per
+catalogue item, in the order of `assets/catalogue/index.csv`: `id name
+file status wins`; `name`/`file` are the csv's `id`/`file`, `status` is
+`crowd`, `fighting` or `out` (the crowd hides `out` items). `a_item` /
+`b_item` index this table.
 
 ### fighters (3D faces and morphs)
 
