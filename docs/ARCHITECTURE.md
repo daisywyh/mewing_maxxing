@@ -16,7 +16,7 @@ src/mogoff/
   util.py               create/setp/geo/wire helpers, Expr for bound pars
   lib.py                shader DATs + make_ps1_mat() material factory
   scene.py              ring, arena, bleachers, truss, sky, lights, seats table
-  rig.py                four cameras, placed every frame from director/fighters
+  rig.py                four fixed cube-face cameras (one level side view per LED face)
   output.py             render -> PS1 post -> HUD over -> side1..4, strip, window
   director.py           PLUG-IN: fight loop, random winner, rounds, fight state
   fighters.py           PLUG-IN: the two fighters (placeholder: spheres)
@@ -77,8 +77,8 @@ calling a function in your module, like `rig.py` and `placeholders.py`).
 
 Must create a CHOP named `fighters` inside `director/` with channels
 `a_tx a_ty a_tz a_ry b_tx b_ty b_tz b_ry shake`: world positions and yaw
-of fighter A and B heads, and camera shake 0..1 (hits). The camera rig and
-the placeholder fighters read only this CHOP. Defaults: heads at
+of fighter A and B heads, and hit shake 0..1. The placeholder fighters read only this CHOP
+(the cameras are fixed). Defaults: heads at
 `y = config.HEAD_Y` (2.35), `ORBIT_RADIUS` (1.15) from the ring centre,
 canvas top at `CANVAS_Y` (1.0), ropes at +-`RING_HALF` (3.0). Keep heads
 inside +-2.4. Use `comp.parent().par.Seed` for randomness. Load files through `util.asset()` / `util.read_text()` so they work from the VFS. Expose
@@ -157,13 +157,17 @@ cube face, laid over that face after the PS1 post (not dithered). The
 
 ## Cube faces
 
-| face | camera | view |
+| face | camera | looks in from |
 | --- | --- | --- |
-| side1 | cam1 | over fighter A's shoulder, facing B |
-| side2 | cam2 | side view (+normal of the A->B axis) |
-| side3 | cam3 | over fighter B's shoulder, facing A |
-| side4 | cam4 | side view (-normal) |
+| side1 | cam1 | +Z |
+| side2 | cam2 | +X |
+| side3 | cam3 | -Z |
+| side4 | cam4 | -X |
 
-Walking around the cube 1->2->3->4 each view turns 90 degrees around the
-fight, so the four faces show one consistent scene. Camera distances and
-FOVs are in `config.py`.
+The cameras never move. Each face is a window onto one side of the ring:
+a level camera looks straight in along the face normal, framed so the
+6x6 m square on the rope plane fills the face. The corner posts sit on the
+screen edges, the near ropes lie on the glass and the near plane cuts away
+everything between the viewer and the glass. The right edge of face k
+meets the left edge of face k+1 at a shared corner post, so the cube shows
+one ring inside it. Framing constants are `CUBE_*` in `config.py`.

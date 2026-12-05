@@ -29,24 +29,15 @@ BLEACHER_LENGTH = 16.0
 SEAT_SPACING = 1.1
 SKY_RADIUS = 80.0
 
-# Cube side -> camera. 'pov' sides look over one fighter's shoulder at the
-# other (Wii Sports Boxing); 'side' sides look across the fight axis.
-# Walking around the cube 1->2->3->4, each view turns by 90 degrees, so the
-# four screens show one consistent scene.
-SIDE_VIEWS = (
-    ('pov', 'a'),    # side 1: behind fighter A, facing B
-    ('side', 1),     # side 2: side view
-    ('pov', 'b'),    # side 3: behind fighter B, facing A
-    ('side', -1),    # side 4: opposite side view
-)
-
-POV_BACK = 1.7            # distance behind the near head
-POV_SIDE = 0.9            # shift right so the near head sits lower-left
-POV_UP = 0.8
-POV_FOV = 55.0
-SIDE_DIST = 2.95          # distance from fight midpoint (just inside the ropes)
-SIDE_UP = 0.3
-SIDE_FOV = 58.0
+# Cube side -> camera. Each LED face is a window onto one side of the ring:
+# a fixed, level camera looks straight in along the face normal, and the
+# window is the 2*RING_HALF square on the rope plane, so the corner posts sit
+# on the screen edges and the near ropes lie on the glass. Face k looks in
+# from yaw 90*(k-1): side 1 from +Z, 2 from +X, 3 from -Z, 4 from -X, so the
+# right edge of face k meets the left edge of face k+1 at a shared post.
+CUBE_BOTTOM = CANVAS_Y - 0.3   # world height of each face's bottom edge
+CUBE_EYE = 2.5                 # viewer distance behind the glass, in face half-widths
+CUBE_DEPTH = 0.06              # keep geometry this far in front of the glass (ropes)
 
 # Palette (linear-ish 0..1)
 COL_CANVAS = (0.13, 0.30, 0.85)
