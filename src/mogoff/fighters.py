@@ -1,14 +1,14 @@
-"""fighters plug-in: two catalogue items that become the mewing (mog) face.
+"""fighters plug-in: two museum pieces that become the mewing (mog) face.
 
-Obamify with solid ends: each item starts as a solid 3D object (its cutout
-puffed out like a pillow, fighter_obj.py), breaks into GRID x GRID dots of
-its own pixels that swirl as a fine cloud and reform as the user's mewing
-head model (tools/mewing_model.py -> assets/face/mewing.obj; dots paired by
-shading, tools/swirl_maps.py), which then turns solid in skin tinted by the
-item's colour, and blends towards assets/face/mewing_mog.obj with grotesque.
+Each item starts as a solid textured museum piece (assets/museum/<id>.obj +
+.jpg), dissolves into a fine cloud of GRID x GRID dots coloured from its
+surface that reforms as the user's mewing head model (assets/face/mewing.obj;
+start points and pairing from tools/swirl_maps.py -> assets/museum/swirl/),
+which then turns solid in skin tinted by the item's colour and blends towards
+assets/face/mewing_mog.obj with grotesque.
 
 Driven by optional channels in director/fighters (0..1 unless noted):
-  a_item b_item        row in assets/catalogue/index.csv (int, wraps)
+  a_item b_item        row in assets/museum/index.csv (int, wraps)
   a_morph b_morph      0 object -> 1 mewing face
   a_grot b_grot        mog exaggeration (jaw, chin, brow, hollow cheeks)
   a_implode b_implode  collapse
@@ -29,7 +29,7 @@ from .util import create, geo, flag_out, setp, Expr, text_dat, asset, read_text
 DEMO_PERIOD = 16.0
 OBJ_UNTIL = 0.04        # morph below which the item is the solid object
 HEAD_AT = 0.92          # morph from which the head is solid
-CAT = 'assets/catalogue/'
+MUSEUM = 'assets/museum/'
 FACE = 'assets/face/'
 
 UPDATE_EXEC = '''import mogoff.fighters
@@ -42,22 +42,19 @@ _items = []
 
 def load_items():
     del _items[:]
-    _items.extend(csv.DictReader(io.StringIO(read_text(CAT + 'index.csv'))))
+    _items.extend(csv.DictReader(io.StringIO(read_text(MUSEUM + 'index.csv'))))
     return _items
 
 
 def build(comp, ctx):
     items = load_items()
     if not items:
-        raise RuntimeError('no catalogue items in ' + CAT)
+        raise RuntimeError('no museum items in ' + MUSEUM)
     chop = ctx['fighters_chop']
     sw = json.loads(read_text(FACE + 'swirl.json'))
     grid = sw['grid']
     comp.store('card', sw['card'])
-    obj_dat = text_dat(comp, 'obj_cook', file='src/mogoff/fighter_obj.py', x=-600, y=650)
     dots_frag = text_dat(comp, 'dots_frag', file='src/shaders/fighter_dots.frag', x=-600, y=350)
-    dotcol_frag = text_dat(comp, 'dotcol_frag', file='src/shaders/fighter_dotcol.frag',
-                           x=-600, y=500)
     tgt = [create(comp, 'moviefileinTOP', n, -400, 350 - 100 * j, file=asset(FACE + n + '.png'),
                   format='rgba16fixed', premultrgbbyalpha='off')
            for j, n in enumerate(('target', 'target_mog'))]
@@ -65,11 +62,14 @@ def build(comp, ctx):
               for j, n in enumerate(('mewing', 'mewing_mog'))]
     for i, who in enumerate('ab'):
         y = -400 * i
-        cut = create(comp, 'moviefileinTOP', 'cut_' + who, -200, y + 200,
-                     file=asset(CAT + items[0]['file']))
+        it = items[0]
+        tex = create(comp, 'moviefileinTOP', 'tex_' + who, -200, y + 200,
+                     file=asset(MUSEUM + it['tex']))
         mp = create(comp, 'moviefileinTOP', 'swirl_' + who, -200, y + 350,
-                    file=asset(CAT + 'swirl/' + items[0]['id'] + '.png'), format='rgba16fixed',
+                    file=asset(MUSEUM + 'swirl/' + it['id'] + '.png'), format='rgba16fixed',
                     premultrgbbyalpha='off')
+        col = create(comp, 'moviefileinTOP', 'col_' + who, -200, y + 450,
+                     file=asset(MUSEUM + 'swirl/' + it['id'] + '_col.png'))
         dpos = create(comp, 'glslTOP', 'dots_' + who, 0, y + 350, pixeldat=dots_frag.path,
                       format='rgba32float', outputresolution='custom',
                       resolutionw=grid, resolutionh=grid, vec0name='uM', vec1name='uS',
@@ -77,25 +77,20 @@ def build(comp, ctx):
                       vec1valuez=sw['target_pitch'])
         for j, src in enumerate((mp, tgt[0], tgt[1])):
             dpos.inputConnectors[j].connect(src)
-        dcol = create(comp, 'glslTOP', 'dotcol_' + who, 0, y + 450, pixeldat=dotcol_frag.path,
-                      format='rgba8fixed', outputresolution='custom',
-                      resolutionw=grid, resolutionh=grid)
-        dcol.inputConnectors[0].connect(mp)
-        dcol.inputConnectors[1].connect(cut)
         dm = make_ps1_mat(comp, 'mat_dots_' + who, (1, 1, 1), x=200, y=y + 400)
         d = geo(comp, 'dots' + who.upper(), 400, y + 300, material=dm)
         _bind(d, chop, who)
         flag_out(create(d, 'boxSOP', 'dot', 0, 0))
         setp(d, instancing=True, instanceop=dpos.path, instancetx='r', instancety='g',
              instancetz='b', instancesx='a', instancesy='a', instancesz='a',
-             instancecolorop=dcol.path, instancecolormode='replace',
+             instancecolorop=col.path, instancecolormode='replace',
              instancer='r', instanceg='g', instanceb='b')
 
         W = who.upper()
-        om = make_ps1_mat(comp, 'mat_obj_' + who, (1, 1, 1), tex=cut, x=200, y=y + 550)
+        om = make_ps1_mat(comp, 'mat_obj_' + who, (1, 1, 1), tex=tex, x=200, y=y + 550)
         o = geo(comp, 'obj' + W, 400, y + 450, material=om)
         _bind(o, chop, who)
-        so = create(o, 'scriptSOP', 'obj', 0, 0, callbacks=obj_dat.path)
+        so = create(o, 'fileinSOP', 'obj', 0, 0, file=asset(MUSEUM + it['obj']))
         nm = create(o, 'facetSOP', 'normals', 200, 0, postnml=True)
         nm.inputConnectors[0].connect(so)
         flag_out(nm)
@@ -187,9 +182,11 @@ def update(comp):
         idx = int(item) % len(_items)
         if idx != current.get(who):
             r = _items[idx]
-            comp.op('cut_' + who).par.file = asset(CAT + r['file'])
-            comp.op('swirl_' + who).par.file = asset(CAT + 'swirl/' + r['id'] + '.png')
-            c = [int(r[k]) / 255.0 for k in 'rgb']
+            comp.op('tex_' + who).par.file = asset(MUSEUM + r['tex'])
+            comp.op('obj' + who.upper()).op('obj').par.file = asset(MUSEUM + r['obj'])
+            comp.op('swirl_' + who).par.file = asset(MUSEUM + 'swirl/' + r['id'] + '.png')
+            comp.op('col_' + who).par.file = asset(MUSEUM + 'swirl/' + r['id'] + '_col.png')
+            c = [float(r[k]) / 255.0 for k in 'rgb']
             skin = (0.86, 0.68, 0.56)
             m = comp.op('mat_face_' + who)
             m.par.vec0valuex, m.par.vec0valuey, m.par.vec0valuez = (
@@ -202,7 +199,8 @@ def update(comp):
         im = implode * implode
         obj = morph < OBJ_UNTIL
         head = morph >= HEAD_AT
-        comp.op('obj' + W).par.scale = vis if obj else 0.0
+        card = float(comp.fetch('card', 0.9))
+        comp.op('obj' + W).par.scale = vis * card if obj else 0.0
         comp.op('dots' + W).par.scale = vis if not (obj or head) else 0.0
         comp.op('fighter' + W).op('blend').par.input1weight = grot
         for n in ('fighter',):

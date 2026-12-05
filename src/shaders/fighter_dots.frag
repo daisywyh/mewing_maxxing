@@ -1,5 +1,5 @@
 // Mog Off fighters: obamify dots. One texel per dot.
-// in0 swirl map (rg = cutout uv, b = depth / 0.3, a = start pitch / 0.05)
+// in0 swirl map (rgb = start pos on the museum item * 0.5 + 0.5, a = start pitch / 0.05)
 // in1 face target, in2 mog target (rgb = end pos * 0.5 + 0.5, a = end size / 0.05)
 // uM: x morph 0 3D object -> 1 mog face, y grotesque, z implode, w time
 // uS: x seed, y card size, z end pitch
@@ -21,10 +21,9 @@ void main()
 	float h2 = hash(vec2(ij).yx + uS.x * 1.7);
 	float h3 = hash(vec2(ij) * 0.37 + uS.x * 3.1);
 
-	// start: a puffed-up 3D object, dots split between its front and back skin
-	float side = h3 < 0.55 ? 1.0 : -1.0;
-	vec3 p0 = vec3((m.rg - 0.5) * uS.y, side * m.b * 0.3);
-	float s0 = m.a * 0.05 * 1.3;
+	// start: a point on the item's surface (item scaled by the card size)
+	vec3 p0 = (m.rgb * 2.0 - 1.0) * uS.y;
+	float s0 = m.a * 0.05 * uS.y * 1.3;
 
 	vec3 p1 = mix(pf, pm, uM.y);
 	p1.z += 0.008 * uM.y * sin(uM.w * 9.0 + h * 40.0);
