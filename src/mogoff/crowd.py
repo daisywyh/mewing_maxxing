@@ -25,6 +25,8 @@ from .util import create, geo, flag_out, setp, log, wire, Expr, asset, exists, r
 
 CATALOGUE_DIR = 'assets/catalogue'
 MUSEUM_DIR = 'assets/museum'
+SATURATION = 0.35          # texture saturation multiplier (muted crowd)
+BRIGHTNESS = 0.55          # texture value multiplier (darker crowd)
 MODEL_HEIGHT = 1.25        # museum model height in metres at scale 1
 MAX_ITEMS = 48
 EMPTY_SEATS = 0.12        # fraction of seats left empty
@@ -145,6 +147,9 @@ def build(comp, ctx):
         if path is not None:
             tex = create(textures, 'moviefileinTOP', name, 0, -k * 120, file=path)
             setp(tex, filtertype='nearest')
+            tex = create(textures, 'hsvadjustTOP', name + '_mute', 200, -k * 120,
+                         saturationmult=SATURATION, valuemult=BRIGHTNESS)
+            wire(textures.op(name), tex)
         mat = ctx['make_mat'](comp, 'mat_' + name, (1, 1, 1), tex=tex, affine=True, x=-200, y=y)
         setp(mat, cullface='neither')
         if model is None:
@@ -156,8 +161,11 @@ def build(comp, ctx):
         for i, (tx, ty, tz, ry, row) in enumerate(group):
             base[i] = (tx, ty, tz, ry, rnd.uniform(*SCALE_RANGE), rnd.uniform(0, math.tau))
             shade = 0.85 + 0.15 * rnd.random() - 0.04 * row
-            tint[i] = (shade, shade, shade) if path is not None else \
-                tuple(c * shade for c in rgb) if model is not None else rgb
+            if path is not None:
+                tint[i] = (shade, shade, shade)
+            else:
+                grey = sum(rgb) / 3.0
+                tint[i] = tuple(BRIGHTNESS * (grey + SATURATION * (c - grey)) * shade for c in rgb)
         ang = np.arctan2(base[:, 0], base[:, 2])     # seat angle around the ring
         st['items'][name] = {'base': base, 'tint': tint, 'ang': ang,
                              'speed': np.array([rnd.uniform(1.6, 3.2) for _ in range(n)],
