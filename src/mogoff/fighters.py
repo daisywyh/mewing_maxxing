@@ -186,7 +186,7 @@ def update(comp):
             comp.op('obj' + who.upper()).op('obj').par.file = asset(MUSEUM + r['obj'])
             comp.op('swirl_' + who).par.file = asset(MUSEUM + 'swirl/' + r['id'] + '.png')
             comp.op('col_' + who).par.file = asset(MUSEUM + 'swirl/' + r['id'] + '_col.png')
-            c = [int(r[k]) / 255.0 for k in 'rgb']
+            c = [float(r[k]) / 255.0 for k in 'rgb']
             skin = (0.86, 0.68, 0.56)
             m = comp.op('mat_face_' + who)
             m.par.vec0valuex, m.par.vec0valuey, m.par.vec0valuez = (
