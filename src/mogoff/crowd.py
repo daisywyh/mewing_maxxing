@@ -25,7 +25,7 @@ from .util import create, geo, flag_out, setp, log, wire, Expr, asset, exists, r
 
 CATALOGUE_DIR = 'assets/catalogue'
 MUSEUM_DIR = 'assets/museum'
-MODEL_HEIGHT = 0.9         # museum model height in metres at scale 1
+MODEL_HEIGHT = 1.25        # museum model height in metres at scale 1
 MAX_ITEMS = 48
 EMPTY_SEATS = 0.12        # fraction of seats left empty
 CARD_SIZE = 0.95          # quad height/width in metres at scale 1
