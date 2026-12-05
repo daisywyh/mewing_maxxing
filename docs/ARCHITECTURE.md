@@ -3,10 +3,15 @@
 ## Files
 
 ```
-MogOff.toe              project: /project1/bootstrap (Execute DAT) only
-src/bootstrap.py        bootstrap DAT text: puts src/ on sys.path, builds
+MogOff.toe / .tox       standalone deliverable: the template COMP with src/
+                        and assets/ embedded in custom_content/embed (VFS)
+MogOffDev.toe           dev project: /project1/bootstrap (Execute DAT) only
+template/               content template (template.toe as supplied, .tox)
+src/bootstrap.py        dev bootstrap: loads template.tox, runs boot
+src/boot.py             custom_content/boot: imports mogoff from src/ or the
+                        VFS, builds custom_content/mogoff, wires out1/out2
 src/mogoff/
-  build.py              builds /project1/mogoff in order (below)
+  build.py              builds custom_content/mogoff in order (below)
   config.py             shared constants: ring size, head height, cameras, palette
   util.py               create/setp/geo/wire helpers, Expr for bound pars
   lib.py                shader DATs + make_ps1_mat() material factory
@@ -24,12 +29,14 @@ src/shaders/
   strip.frag            four sides -> one strip
 tools/devserver.py      dev only: run Python in a live TD over HTTP (port 9980)
 tools/td.sh             dev only: send a file/stdin to the dev server
+tools/export.py         dev only: writes MogOff.tox (embeds src/ + assets/)
+tools/make_toe.py       writes MogOff.toe from template.toe + MogOff.tox
 ```
 
 ## Network
 
 ```
-/project1/mogoff        custom pars: Rebuild, Pixelres, Snap, Colorlevels,
+custom_content/mogoff   custom pars: Rebuild, Pixelres, Snap, Colorlevels,
                         Dither, Guides, Record, Seed
   lib/                  shader DATs, white TOP
   scene/                ring_*, arena_* geos, key_light, ambient_light,
@@ -51,15 +58,15 @@ its placeholder, so one broken part never stops the cube.
 ## Plug-in contract
 
 Each plug-in module exposes `build(comp, ctx)`; `comp` is an empty Base
-COMP (`/project1/mogoff/<name>`), `ctx` is a dict:
+COMP (`<root>/<name>`, root = `.../custom_content/mogoff`), `ctx` is a dict:
 
 | key | value |
 | --- | --- |
-| `root` | `'/project1/mogoff'` |
+| `root` | path of `custom_content/mogoff` |
 | `config` | the `mogoff.config` module |
 | `lib` | path of `lib` (shader DATs) |
-| `fighters_chop` | `'/project1/mogoff/director/fighters'` |
-| `seats` | `'/project1/mogoff/scene/seats'` |
+| `fighters_chop` | `root + '/director/fighters'` |
+| `seats` | `root + '/scene/seats'` |
 | `side_res` | `1280` |
 | `make_mat` | `lib.make_ps1_mat` |
 
@@ -74,7 +81,7 @@ of fighter A and B heads, and camera shake 0..1 (hits). The camera rig and
 the placeholder fighters read only this CHOP. Defaults: heads at
 `y = config.HEAD_Y` (2.35), `ORBIT_RADIUS` (1.15) from the ring centre,
 canvas top at `CANVAS_Y` (1.0), ropes at +-`RING_HALF` (3.0). Keep heads
-inside +-2.4. Use `op('/project1/mogoff').par.Seed` for randomness. Expose
+inside +-2.4. Use `comp.parent().par.Seed` for randomness. Load files through `util.asset()` / `util.read_text()` so they work from the VFS. Expose
 round state for the HUD as further channels or a table in `director/`.
 
 #### Fight state (implemented in `director.py`)

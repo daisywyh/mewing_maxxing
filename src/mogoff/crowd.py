@@ -11,6 +11,7 @@ Without cutouts on disk the crowd falls back to tinted blank cards, so the
 cube always has an audience. Seat-to-item assignment follows the root Seed.
 """
 import csv
+import io
 import math
 import os
 import random
@@ -18,7 +19,7 @@ import random
 import numpy as np
 import td
 
-from .util import create, geo, flag_out, setp, log
+from .util import create, geo, flag_out, setp, log, asset, exists, read_text
 
 CATALOGUE_DIR = 'assets/catalogue'
 MAX_ITEMS = 48
@@ -45,36 +46,21 @@ def onPulse(par):
 _state = {}
 
 
-def _project_folder():
-    try:
-        return td.project.folder
-    except Exception:  # noqa: BLE001
-        return os.getcwd()
-
-
 def load_catalogue():
-    """[(id, abs_png_path, (r, g, b))] from index.csv, else any PNGs."""
-    base = os.path.join(_project_folder(), CATALOGUE_DIR)
+    """[(id, png_file_par, (r, g, b))] from index.csv."""
     items = []
-    index = os.path.join(base, 'index.csv')
-    if os.path.isfile(index):
-        with open(index, newline='') as f:
-            for row in csv.DictReader(f):
-                path = os.path.join(base, row.get('file', ''))
-                if not os.path.isfile(path):
-                    continue
-                try:
-                    rgb = tuple(float(row[k]) / 255.0 for k in ('r', 'g', 'b'))
-                except (KeyError, ValueError):
-                    rgb = (0.7, 0.7, 0.7)
-                items.append((row.get('id') or os.path.splitext(os.path.basename(path))[0],
-                              path, rgb))
-    if not items:
-        cut = os.path.join(base, 'cutouts')
-        if os.path.isdir(cut):
-            for n in sorted(os.listdir(cut)):
-                if n.lower().endswith('.png'):
-                    items.append((os.path.splitext(n)[0], os.path.join(cut, n), (0.7, 0.7, 0.7)))
+    index = CATALOGUE_DIR + '/index.csv'
+    if exists(index):
+        for row in csv.DictReader(io.StringIO(read_text(index))):
+            rel = CATALOGUE_DIR + '/' + row.get('file', '')
+            if not row.get('file') or not exists(rel):
+                continue
+            try:
+                rgb = tuple(float(row[k]) / 255.0 for k in ('r', 'g', 'b'))
+            except (KeyError, ValueError):
+                rgb = (0.7, 0.7, 0.7)
+            items.append((row.get('id') or os.path.splitext(os.path.basename(rel))[0],
+                          asset(rel), rgb))
     return items
 
 

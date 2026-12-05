@@ -50,6 +50,4 @@ def build(root):
                    resolutionw=C.SIDE_RES * C.SIDES, resolutionh=C.SIDE_RES)
     for i in range(C.SIDES):
         out.op('side{}'.format(i + 1)).outputConnectors[0].connect(strip)
-    create(out, 'windowCOMP', 'window', 960, -240, clear=True, winop=strip.path,
-           winw=C.SIDE_RES * C.SIDES, winh=C.SIDE_RES, borders=False, title='Mog Off')
     return out

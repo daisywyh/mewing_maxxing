@@ -1,7 +1,5 @@
 """Shared constants for every part of the piece. Units are metres-ish, +Y up."""
 
-ROOT_PATH = '/project1/mogoff'
-
 # LED cube: four 1280x1280 sides.
 SIDES = 4
 SIDE_RES = 1280

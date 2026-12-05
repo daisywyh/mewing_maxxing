@@ -1,9 +1,7 @@
-"""Builds /project1/mogoff from source. Called by /project1/bootstrap
-(an Execute DAT in MogOff.toe) on start and by the Rebuild pulse."""
+"""Builds <template>/custom_content/mogoff from source. Called by
+custom_content/boot (src/boot.py) on start and by the Rebuild pulse."""
 import importlib
 import traceback
-
-import td
 
 from . import config as C
 from . import lib, output, rig, scene
@@ -13,7 +11,9 @@ PLUGINS = ('director', 'fighters', 'crowd', 'hud')
 
 PAREXEC_TEXT = '''def onPulse(par):
 \tif par.name == 'Rebuild':
-\t\trun("op('/project1/bootstrap').module.build()", delayFrames=1)
+\t\tboot = me.parent(2).op('boot')
+\t\tif boot is not None:
+\t\t\trun("op(args[0]).module.build()", boot.path, delayFrames=1)
 '''
 
 

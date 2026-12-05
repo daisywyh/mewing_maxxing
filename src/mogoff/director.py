@@ -14,7 +14,7 @@ Round phases (phase_id / phase):
   3 countdown  COUNTDOWN seconds counting down to the next round
   4 implode    the last champion implodes alone, then the roster resets
 
-Outputs (all inside /project1/mogoff/director, see docs/ARCHITECTURE.md):
+Outputs (all inside custom_content/mogoff/director, see docs/ARCHITECTURE.md):
   fighters   CHOP  a_tx a_ty a_tz a_ry b_tx b_ty b_tz b_ry shake (contract)
   state      CHOP  fight state for the HUD, faces and crowd (FIGHT_STATE)
   state_table DAT  the same as name/value text rows, plus item names
@@ -116,10 +116,9 @@ def catalogue():
         items = []
         try:
             import csv
-            import os
-            path = os.path.join(td.project.folder, CATALOGUE_CSV)
-            with open(path, newline='') as f:
-                items = [dict(r) for r in csv.DictReader(f)]
+            import io
+            from .util import read_text
+            items = [dict(r) for r in csv.DictReader(io.StringIO(read_text(CATALOGUE_CSV)))]
         except Exception:  # noqa: BLE001
             items = []
         if not items:
@@ -166,7 +165,7 @@ def build(comp, ctx):
 def _rng(comp):
     seed = 0
     try:
-        seed = int(td.op(C.ROOT_PATH).par.Seed.eval())
+        seed = int(comp.parent().par.Seed.eval())
     except Exception:  # noqa: BLE001
         pass
     # Seed 0 = a different show every run; any other seed replays the same show.

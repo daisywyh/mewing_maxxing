@@ -3,7 +3,7 @@ import math
 
 from . import config as C
 from .lib import make_ps1_mat
-from .util import create, geo, flag_out, setp
+from .util import create, geo, flag_out, setp, asset
 
 
 def _boxes(g, specs, prefix='box'):
@@ -62,7 +62,7 @@ def build(root):
 
     # Circular MOG OFF logo, baked by tools/ring_logo.py
     canvas_tex = create(texs, 'moviefileinTOP', 'canvas_logo', 0, 0,
-                        file='assets/ring/logo.png')
+                        file=asset('assets/ring/logo.png'))
     apron_tex = _text_tex(texs, 'apron_text', 'MOG OFF', C.COL_APRON,
                           (1.0, 1.0, 1.0), size=256, fontsize=48, y=-150)
     floor_tex = create(texs, 'noiseTOP', 'floor_noise', 0, -300,

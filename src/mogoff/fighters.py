@@ -17,15 +17,15 @@ Without them it follows director/state (a_item, a_mog, a_wins -> grotesque,
 a_vis, implode phase -> implode), and without that a built-in demo cycle.
 """
 import csv
+import io
 import json
-import os
 import random
 
 import td
 
 from . import config as C
 from .lib import make_ps1_mat
-from .util import create, geo, flag_out, setp, Expr, text_dat
+from .util import create, geo, flag_out, setp, Expr, text_dat, asset, read_text
 
 DEMO_PERIOD = 16.0
 OBJ_UNTIL = 0.04        # morph below which the item is the solid object
@@ -44,8 +44,7 @@ _items = []
 
 def load_items():
     del _items[:]
-    with open(os.path.join(td.project.folder, CAT, 'index.csv')) as f:
-        _items.extend(csv.DictReader(f))
+    _items.extend(csv.DictReader(io.StringIO(read_text(CAT + 'index.csv'))))
     return _items
 
 
@@ -54,27 +53,26 @@ def build(comp, ctx):
     if not items:
         raise RuntimeError('no catalogue items in ' + CAT)
     chop = ctx['fighters_chop']
-    with open(os.path.join(td.project.folder, FACE, 'swirl.json')) as f:
-        sw = json.load(f)
+    sw = json.loads(read_text(FACE + 'swirl.json'))
     grid = sw['grid']
     comp.store('card', sw['card'])
     obj_dat = text_dat(comp, 'obj_cook', file='src/mogoff/fighter_obj.py', x=-600, y=650)
     skin_frag = text_dat(comp, 'skin_frag', file='src/shaders/fighter_skin.frag', x=-600, y=200)
     photo = create(comp, 'moviefileinTOP', 'face_photo', -400, 200,
-                   file=FACE + 'face_crop.png', premultrgbbyalpha='off')
-    meshes = [create(comp, 'fileinSOP', 'mesh_' + n, -400, 50 - 100 * j, file=FACE + n + '.obj')
+                   file=asset(FACE + 'face_crop.png'), premultrgbbyalpha='off')
+    meshes = [create(comp, 'fileinSOP', 'mesh_' + n, -400, 50 - 100 * j, file=asset(FACE + n + '.obj'))
               for j, n in enumerate(('face', 'mog'))]
     dots_frag = text_dat(comp, 'dots_frag', file='src/shaders/fighter_dots.frag', x=-600, y=350)
     dotcol_frag = text_dat(comp, 'dotcol_frag', file='src/shaders/fighter_dotcol.frag',
                            x=-600, y=500)
-    tgt = [create(comp, 'moviefileinTOP', n, -400, 350 - 100 * j, file=FACE + n + '.png',
+    tgt = [create(comp, 'moviefileinTOP', n, -400, 350 - 100 * j, file=asset(FACE + n + '.png'),
                   format='rgba16fixed', premultrgbbyalpha='off') for j, n in enumerate(('target', 'target_mog'))]
     for i, who in enumerate('ab'):
         y = -400 * i
         cut = create(comp, 'moviefileinTOP', 'cut_' + who, -200, y + 200,
-                     file=CAT + items[0]['file'])
+                     file=asset(CAT + items[0]['file']))
         mp = create(comp, 'moviefileinTOP', 'swirl_' + who, -200, y + 350,
-                    file=CAT + 'swirl/' + items[0]['id'] + '.png', format='rgba16fixed',
+                    file=asset(CAT + 'swirl/' + items[0]['id'] + '.png'), format='rgba16fixed',
                     premultrgbbyalpha='off')
         dpos = create(comp, 'glslTOP', 'dots_' + who, 0, y + 350, pixeldat=dots_frag.path,
                       format='rgba32float', outputresolution='custom',
@@ -177,9 +175,9 @@ def _from_state(st, who):
 
 
 def update(comp):
-    root = td.op(C.ROOT_PATH)
-    chop = td.op(C.ROOT_PATH + '/director/fighters')
-    state = td.op(C.ROOT_PATH + '/director/state')
+    root = comp.parent()
+    chop = root.op('director/fighters')
+    state = root.op('director/state')
     if state is not None and state['a_item'] is None:
         state = None
     t = td.absTime.seconds
@@ -205,8 +203,8 @@ def update(comp):
         idx = int(item) % len(_items)
         if idx != current.get(who):
             r = _items[idx]
-            comp.op('cut_' + who).par.file = CAT + r['file']
-            comp.op('swirl_' + who).par.file = CAT + 'swirl/' + r['id'] + '.png'
+            comp.op('cut_' + who).par.file = asset(CAT + r['file'])
+            comp.op('swirl_' + who).par.file = asset(CAT + 'swirl/' + r['id'] + '.png')
             c = [int(r[k]) / 255.0 for k in 'rgb']
             sk = comp.op('skin_' + who)
             sk.par.vec1valuex, sk.par.vec1valuey, sk.par.vec1valuez = c
