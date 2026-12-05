@@ -14,19 +14,20 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/museum'
 TEXTURE_SIZE = 512
 TARGET_FACES = 20_000
+INDEX_COLUMNS = ('id', 'obj', 'tex', 'r', 'g', 'b', 'name')
 SOURCES = {
-    'jennings_dog': 'the_jennings_dog',
-    'roy_priest': 'a_statue_of_roy_high_priest_of_amun',
-    'cesar': 'cesar_-_louvre_museum',
-    'lewis_queen': 'a_queen_from_the_lewis_chessmen',
-    'lewis_king': 'a_king_from_the_lewis_chessmen',
-    'mass_chalice': 'mass_chalice',
-    'nefertiti': 'nefertitis_bust_like_in_the_museum',
-    'zeus': 'colossal_marble_bust_of_zeus',
-    'amenemhat': 'granite_head_of_amenemhat_iii',
-    'xiuhcoatl': 'stone_figure_of_xiuhcoatl_fire_serpent',
-    'horus_falcon': 'horus_falcon',
-    'hoa_hakananaia': 'hoa_hakananaia',
+    'jennings_dog': ('the_jennings_dog', 'The Jennings Dog'),
+    'roy_priest': ('a_statue_of_roy_high_priest_of_amun', 'Statue of Roy, High Priest of Amun'),
+    'cesar': ('cesar_-_louvre_museum', 'César (Louvre)'),
+    'lewis_queen': ('a_queen_from_the_lewis_chessmen', 'Queen from the Lewis Chessmen'),
+    'lewis_king': ('a_king_from_the_lewis_chessmen', 'King from the Lewis Chessmen'),
+    'mass_chalice': ('mass_chalice', 'Mass Chalice'),
+    'nefertiti': ('nefertitis_bust_like_in_the_museum', 'Nefertiti Bust'),
+    'zeus': ('colossal_marble_bust_of_zeus', 'Colossal Marble Bust of Zeus'),
+    'amenemhat': ('granite_head_of_amenemhat_iii', 'Granite Head of Amenemhat III'),
+    'xiuhcoatl': ('stone_figure_of_xiuhcoatl_fire_serpent', 'Stone Figure of Xiuhcoatl, Fire Serpent'),
+    'horus_falcon': ('horus_falcon', 'Horus Falcon'),
+    'hoa_hakananaia': ('hoa_hakananaia', "Hoa Hakananai'a"),
 }
 ROTATIONS = {
     'jennings_dog': (0, -13, 0),
@@ -149,26 +150,32 @@ def write_obj(path, vertices, faces, wedges):
         np.savetxt(stream, corners, fmt='f %d/%d/%d %d/%d/%d %d/%d/%d')
 
 
+def write_index(output):
+    with (output / 'index.csv').open('w', encoding='utf-8', newline='') as stream:
+        writer = csv.writer(stream, lineterminator='\n')
+        writer.writerow(INDEX_COLUMNS)
+        for item, (_, name) in SOURCES.items():
+            obj, tex = item + '.obj', item + '.jpg'
+            with Image.open(output / tex) as image:
+                rgb = np.asarray(image).mean(axis=(0, 1))
+            writer.writerow((item, obj, tex, *(f'{x:.6f}' for x in rgb), name))
+
+
 def convert(source, output):
     inputs = {}
-    for item, stem in SOURCES.items():
+    for item, (stem, _) in SOURCES.items():
         path, = source.rglob(stem + '.glb')
         inputs[item] = path
     output.mkdir(parents=True, exist_ok=True)
-    with (output / 'index.csv').open('w', encoding='ascii', newline='') as stream:
-        writer = csv.writer(stream, lineterminator='\n')
-        writer.writerow(('id', 'obj', 'tex', 'r', 'g', 'b'))
-        for item, path in inputs.items():
-            v, f, uv, sheet = load_source(path)
-            v, f, uv = simplify(v, f, uv)
-            v = normalize(v, ROTATIONS.get(item, (0, 0, 0)))
-            obj, tex = output / (item + '.obj'), output / (item + '.jpg')
-            write_obj(obj, v, f, uv)
-            sheet.save(tex, quality=94, subsampling=0)
-            with Image.open(tex) as image:
-                rgb = np.asarray(image).mean(axis=(0, 1))
-            writer.writerow((item, obj.name, tex.name, *(f'{x:.6f}' for x in rgb)))
-            print(f'{item}: {len(f):,} triangles', flush=True)
+    for item, path in inputs.items():
+        v, f, uv, sheet = load_source(path)
+        v, f, uv = simplify(v, f, uv)
+        v = normalize(v, ROTATIONS.get(item, (0, 0, 0)))
+        obj, tex = output / (item + '.obj'), output / (item + '.jpg')
+        write_obj(obj, v, f, uv)
+        sheet.save(tex, quality=94, subsampling=0)
+        print(f'{item}: {len(f):,} triangles', flush=True)
+    write_index(output)
 
 
 if __name__ == '__main__':

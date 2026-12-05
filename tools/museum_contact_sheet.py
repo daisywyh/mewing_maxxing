@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import trimesh
 
-from convert_museum import ASSETS, ROOT, SOURCES, TARGET_FACES, TEXTURE_SIZE
+from convert_museum import ASSETS, INDEX_COLUMNS, ROOT, SOURCES, TARGET_FACES, TEXTURE_SIZE
 
 
 class Renderer:
@@ -74,13 +74,15 @@ class Renderer:
 
 
 def load_assets(path):
-    with (path / 'index.csv').open(newline='') as stream:
+    with (path / 'index.csv').open(encoding='utf-8', newline='') as stream:
         reader = csv.DictReader(stream)
         rows = list(reader)
-    if reader.fieldnames != ['id', 'obj', 'tex', 'r', 'g', 'b'] or [r['id'] for r in rows] != list(SOURCES):
-        raise ValueError('Museum index must list the twelve items with id,obj,tex,r,g,b')
+    if reader.fieldnames != list(INDEX_COLUMNS) or [r['id'] for r in rows] != list(SOURCES):
+        raise ValueError(f'Museum index must list the twelve items with {",".join(INDEX_COLUMNS)}')
     for row in rows:
         item = row['id']
+        if row['name'] != SOURCES[item][1]:
+            raise ValueError(f'{item}: display name does not match the source table')
         if (row['obj'], row['tex']) != (item + '.obj', item + '.jpg'):
             raise ValueError(f'{item}: invalid asset filenames')
         mesh = trimesh.load_mesh(path / row['obj'], process=False, skip_materials=True)
@@ -97,7 +99,7 @@ def load_assets(path):
             raise ValueError(f'{item}: expected a centred mesh with height 1')
         if len(mesh.visual.uv) != len(mesh.vertices) or not np.isfinite(mesh.visual.uv).all():
             raise ValueError(f'{item}: incomplete UVs')
-        yield item, mesh, tex
+        yield row['name'], mesh, tex
 
 
 def contact_sheet(path, output):
@@ -105,14 +107,14 @@ def contact_sheet(path, output):
     rows = (len(SOURCES) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * (size + gap) + gap, rows * (size + label + gap) + gap), '#11141b')
     draw = ImageDraw.Draw(sheet)
-    font = ImageFont.load_default(size=18)
+    font = ImageFont.truetype(ROOT / 'assets/ring/fonts/RussoOne-Regular.ttf', 14)
     renderer = Renderer(size)
-    for i, (item, mesh, tex) in enumerate(load_assets(path)):
+    for i, (name, mesh, tex) in enumerate(load_assets(path)):
         x = gap + i % cols * (size + gap)
         y = gap + i // cols * (size + label + gap)
         sheet.paste(renderer.render(mesh, tex), (x, y))
-        draw.text((x + size / 2, y + size + label / 2), item, font=font, anchor='mm', fill='#f0edf6')
-        print(f'{item}: rendered {len(mesh.faces):,} triangles from OBJ + JPEG')
+        draw.text((x + size / 2, y + size + label / 2), name, font=font, anchor='mm', fill='#f0edf6')
+        print(f'{name}: rendered {len(mesh.faces):,} triangles from OBJ + JPEG')
     sheet.save(output)
 
 
