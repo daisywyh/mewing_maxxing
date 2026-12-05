@@ -6,6 +6,9 @@ SIDE_RES = 1280
 # The 3D scene is rendered at this resolution and upscaled with nearest
 # filtering for the PS1 look (root parameter Pixelres overrides it live).
 RENDER_RES = 320
+# PS1 wobble: per-vertex jitter (render pixels) re-rolled this many times a second.
+WOBBLE_PX = 0.7
+WOBBLE_RATE = 8.0
 
 # Ring geometry
 CANVAS_Y = 1.0            # top of the canvas (ring floor)
@@ -49,5 +52,8 @@ COL_PAD_BLUE = (0.10, 0.22, 0.95)
 COL_PAD_WHITE = (0.92, 0.92, 0.92)
 COL_FLOOR = (0.10, 0.06, 0.14)
 COL_BLEACHER = (0.22, 0.18, 0.30)
-COL_TRUSS = (0.30, 0.30, 0.34)
+COL_TRUSS = (0.62, 0.64, 0.72)
+COL_CAN = (0.10, 0.10, 0.13)
+COL_ROOF_RED = (0.62, 0.05, 0.10)
+COL_ROOF_NAVY = (0.07, 0.09, 0.36)
 COL_LAMP = (1.0, 0.92, 0.70)

@@ -3,6 +3,7 @@
 Other parts of the piece should make their materials with make_ps1_mat so
 everything on the cube shares one look.
 """
+from . import config as C
 from .util import create, text_dat, setp, log
 
 SHADER_DIR = 'src/shaders'
@@ -43,6 +44,8 @@ def make_ps1_mat(parent, name, color=(1, 1, 1), alpha=1.0, tex=None,
          vec0valuez=color[2], vec0valuew=alpha)
     setp(m, vec1name='uMode', vec1valuex=tex_mode, vec1valuey=1 if unlit else 0,
          vec1valuez=1 if sky else 0, vec1valuew=0)
+    setp(m, vec2name='uWobble', vec2valuey=C.WOBBLE_PX, vec2valuez=C.WOBBLE_RATE)
+    m.par.vec2valuex.expr = 'absTime.seconds'
     if snap:
         try:
             m.par.vec1valuew.expr = snap_expr

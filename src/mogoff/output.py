@@ -3,7 +3,7 @@
 output/side1..side4  final 1280x1280 TOP per cube side (the deliverable)
 output/strip         the four sides left to right (5120x1280)
 output/window        Window COMP showing the strip (open it for the cube)
-output/rec1..rec4    Movie File Out per side, driven by the Record parameter
+output/rec           Movie File Out of the strip, driven by the Record parameter
 """
 from . import config as C
 from .util import create, setp, Expr, wire
@@ -40,14 +40,14 @@ def build(root):
         wire(p, o, 1)
         n = create(out, 'nullTOP', 'side{}'.format(k), 480, y)
         wire(o, n)
-        rec = create(out, 'moviefileoutTOP', 'rec{}'.format(k), 640, y,
-                     file='renders/side{}.mov'.format(k))
-        setp(rec, record=Expr(R + '.Record'))
-        wire(n, rec)
 
     strip = create(out, 'glslmultiTOP', 'strip', 800, -240,
                    pixeldat=lib.op('strip_frag').path, outputresolution='custom',
                    resolutionw=C.SIDE_RES * C.SIDES, resolutionh=C.SIDE_RES)
     for i in range(C.SIDES):
         out.op('side{}'.format(i + 1)).outputConnectors[0].connect(strip)
+    # One recorder on the strip, so a recording can never drift between sides.
+    rec = create(out, 'moviefileoutTOP', 'rec', 960, -240, file='renders/mogoff_strip.mov')
+    setp(rec, record=Expr(R + '.Record'))
+    wire(strip, rec)
     return out

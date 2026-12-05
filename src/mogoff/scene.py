@@ -1,4 +1,4 @@
-"""Base scene: boxing ring, arena, bleachers, truss lamps and sky dome."""
+"""Base scene: boxing ring, arena, bleachers, canopy and sky dome."""
 import math
 
 from . import config as C
@@ -83,6 +83,9 @@ def build(root):
     m_bleach = mat('bleacher', C.COL_BLEACHER)
     m_truss = mat('truss', C.COL_TRUSS)
     m_lamp = mat('lamp', C.COL_LAMP, unlit=True)
+    m_can = mat('can', C.COL_CAN)
+    m_roof_red = mat('roof_red', C.COL_ROOF_RED, unlit=True)
+    m_roof_navy = mat('roof_navy', C.COL_ROOF_NAVY, unlit=True)
     m_sky = mat('sky', (1, 1, 1), sky=True, unlit=True, snap=False)
 
     R, A, Y = C.RING_HALF, C.APRON_HALF, C.CANVAS_Y
@@ -142,20 +145,13 @@ def build(root):
     g = geo(s, 'arena_bleachers', 400, -150, material=m_bleach)
     _boxes(g, specs)
 
-    # Lighting truss and lamps above the ring
-    T, ty = 4.2, 7.0
-    g = geo(s, 'arena_truss', 400, -300, material=m_truss)
-    _boxes(g, [(0, ty, T, 2 * T + 0.3, 0.3, 0.3), (0, ty, -T, 2 * T + 0.3, 0.3, 0.3),
-               (T, ty, 0, 0.3, 0.3, 2 * T), (-T, ty, 0, 0.3, 0.3, 2 * T)]
-           + [(sx * T, ty / 2.0, sz * T, 0.25, ty, 0.25)
-              for sx in (-1, 1) for sz in (-1, 1)])
-    lamps = []
-    for k in range(-2, 3):
-        o = k * 1.6
-        lamps += [(o, ty - 0.35, T, 0.45, 0.4, 0.45), (o, ty - 0.35, -T, 0.45, 0.4, 0.45),
-                  (T, ty - 0.35, o, 0.45, 0.4, 0.45), (-T, ty - 0.35, o, 0.45, 0.4, 0.45)]
-    g = geo(s, 'arena_lamps', 400, -450, material=m_lamp)
-    _boxes(g, lamps)
+    # Low-poly canopy over the ring: box truss, par cans and a striped
+    # hip roof, baked to OBJ by tools/canopy_mesh.py
+    for k, (part, m) in enumerate((('truss', m_truss), ('cans', m_can), ('lenses', m_lamp),
+                                   ('roof_red', m_roof_red), ('roof_navy', m_roof_navy))):
+        g = geo(s, 'canopy_' + part, 400, -300 - k * 150, material=m)
+        flag_out(create(g, 'fileinSOP', 'obj', 0, 0,
+                        file=asset('assets/ring/canopy_{}.obj'.format(part))))
 
     # Sky dome (banded 90s sunset)
     g = geo(s, 'arena_sky', 400, -600, material=m_sky)
