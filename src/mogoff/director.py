@@ -56,6 +56,10 @@ COUNTDOWN = 5.0
 IMPLODE = 6.0
 DEFAULT_ROSTER = 24
 HEAD_LIMIT = 1.8   # keeps the fighters off the screen seams at the cube corners
+# The fight line sits off the cube's camera axes so that from behind either
+# head the other one is still in view; circling sways around it.
+FIGHT_AXIS = math.radians(45.0)
+FIGHT_SWAY = math.radians(10.0)
 
 EXEC_TEXT = '''import mogoff.director
 def onFrameStart(frame):
@@ -293,9 +297,9 @@ def _snapshot(st):
 
 
 def _corner_pose(side):
-    """Squared up in the corners, facing each other along X."""
-    x = -C.ORBIT_RADIUS * 1.25 if side == 0 else C.ORBIT_RADIUS * 1.25
-    return x, 0.0
+    """Squared up in the corners, facing each other along FIGHT_AXIS."""
+    r = -C.ORBIT_RADIUS * 1.25 if side == 0 else C.ORBIT_RADIUS * 1.25
+    return r * math.cos(FIGHT_AXIS), r * math.sin(FIGHT_AXIS)
 
 
 def _face(px, pz, qx, qz):
@@ -316,7 +320,7 @@ def _fight_motion(st, t, dt, dur_fight):
     if rng.random() < dt * 0.25:
         st['spin'] = -st['spin']   # change direction now and then
     st['ang'] += speed * dt
-    ang = st['ang']
+    ang = FIGHT_AXIS + FIGHT_SWAY * math.sin(st['ang'])
     r = C.ORBIT_RADIUS * (1.0 + 0.18 * math.sin(t * 1.3) + 0.08 * math.sin(t * 3.7))
 
     # Lunges: one corner darts at the other and lands a hit at the peak.
@@ -374,7 +378,8 @@ def _corner_motion(st, t, blend=1.0, src=None):
 def _ko_motion(st, t, dur_ko):
     """Loser is knocked up and back towards the ropes and sinks; the winner
     bounces in the middle of its side."""
-    src = st.get('ko_from') or {'a': (-C.ORBIT_RADIUS, C.HEAD_Y, 0), 'b': (C.ORBIT_RADIUS, C.HEAD_Y, 0)}
+    (cax, caz), (cbx, cbz) = _corner_pose(0), _corner_pose(1)
+    src = st.get('ko_from') or {'a': (cax, C.HEAD_Y, caz), 'b': (cbx, C.HEAD_Y, cbz)}
     w = st['winner']
     u = min(1.0, st['pt'] / max(0.01, dur_ko))
     pa, pb = list(src['a']), list(src['b'])
