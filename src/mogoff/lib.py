@@ -42,7 +42,7 @@ def make_ps1_mat(parent, name, color=(1, 1, 1), alpha=1.0, tex=None,
     setp(m, vec0name='uDiffuse', vec0valuex=color[0], vec0valuey=color[1],
          vec0valuez=color[2], vec0valuew=alpha)
     setp(m, vec1name='uMode', vec1valuex=tex_mode, vec1valuey=1 if unlit else 0,
-         vec1valuez=1 if sky else 0)
+         vec1valuez=1 if sky else 0, vec1valuew=0)
     if snap:
         try:
             m.par.vec1valuew.expr = snap_expr
