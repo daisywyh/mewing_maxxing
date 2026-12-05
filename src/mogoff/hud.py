@@ -492,7 +492,7 @@ def update(comp):
     for who in ('a', 'b'):
         p = s[who + '_psl']
         i = tier_of(p)
-        _set_text(comp, 'name_' + who, s['name_' + who].upper()[:16])
+        _set_text(comp, 'name_' + who, s['name_' + who].upper())
         _set_text(comp, 'psl_' + who, 'PSL {:.1f}'.format(p))
         _set_text(comp, 'tier_' + who, TIERS[i][1])
         if _mem.get('tiercol_' + who) != i:
