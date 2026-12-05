@@ -14,6 +14,7 @@ FONT = os.path.join(ROOT, 'assets', 'ring', 'fonts', 'RussoOne-Regular.ttf')
 OUT = os.path.join(ROOT, 'assets', 'ring', 'logo.png')
 
 S = 1024                       # texture size, covers the whole canvas
+APRON_HALF = 3.45               # config.APRON_HALF: the canvas is 2x this wide
 CANVAS = (33, 77, 217)         # config.COL_CANVAS
 NAVY = (14, 18, 60)
 RED = (214, 32, 38)
@@ -21,7 +22,6 @@ GOLD = (255, 200, 30)
 WHITE = (255, 255, 255)
 BLACK = (8, 8, 16)
 SHEAR = 0.22                   # italic slant
-LOGO_SCALE = 0.6               # badge size relative to the canvas
 
 
 def font(px):
@@ -80,32 +80,35 @@ def star(d, cx, cy, r, fill):
 
 
 def main():
+    """Square badge with MOG OFF printed four times, one upright for each cube
+    face, in the strip of mat each side sees below its bottom rope.
+    Image bottom faces side 1 (+Z), right side 2 (+X), top side 3, left side 4."""
+    pm = S / (2.0 * APRON_HALF)               # pixels per metre on the mat
+    c = S / 2
     im = Image.new('RGBA', (S, S), CANVAS + (255,))
     d = ImageDraw.Draw(im)
-    c = S / 2
-    R = S * 0.40
-    for r, col in ((R + 14, BLACK), (R, GOLD), (R - 12, BLACK), (R - 18, RED),
-                   (R - 92, BLACK), (R - 100, GOLD), (R - 110, NAVY)):
+    for half, col in ((2.9, BLACK), (2.84, GOLD), (2.76, BLACK), (2.70, NAVY)):
+        h = half * pm
+        d.rounded_rectangle((c - h, c - h, c + h, c + h), radius=0.5 * pm, fill=col)
+    for r, col in ((1.5, GOLD), (1.42, BLACK), (1.34, RED), (1.0, BLACK), (0.94, GOLD), (0.88, NAVY)):
+        r *= pm
         d.ellipse((c - r, c - r, c + r, c + r), fill=col)
-    band = R - 55
-    arc_text(im, 'LOOKSMAXXING', band, 50, 0, top=True)
-    arc_text(im, 'WORLD CHAMPIONSHIP', band, 42, 180, top=False)
-    for a in (90, 270):
-        star(d, c + band * math.sin(math.radians(a)), c - band * math.cos(math.radians(a)), 24, GOLD)
-
-    mog = word('MOG', 210, RED, WHITE, 12, shadow=14)
-    off = word('OFF', 210, RED, WHITE, 12, shadow=14)
-    paste_center(im, mog, c - 6, c - 92)
-    paste_center(im, off, c + 6, c + 100)
-    # gold rule between the words
-    d.polygon([(c - 230, c - 2), (c + 250, c - 2), (c + 240, c + 12), (c - 240, c + 12)],
-              fill=GOLD, outline=BLACK)
-    out = Image.new('RGB', (S, S), CANVAS)
-    n = int(S * LOGO_SCALE)
-    badge = im.convert('RGB').resize((n, n), Image.LANCZOS)
-    out.paste(badge, ((S - n) // 2, (S - n) // 2))
-    out.save(OUT)
-    print('wrote', OUT)
+    star(d, c, c, 0.72 * pm, GOLD)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            star(d, c + sx * 2.22 * pm, c + sy * 2.22 * pm, 0.26 * pm, GOLD)
+    # band 1.65..2.65 m from the centre; stretched in depth for the low view
+    inner, outer = 1.65 * pm, 2.65 * pm
+    w = word('MOG OFF', 150, RED, WHITE, 10, shadow=12)
+    hgt = int(outer - inner)
+    wid = min(int(2 * inner) - 8, int(w.width * hgt / (w.height * 1.45)))
+    w = w.resize((wid, hgt), Image.LANCZOS)
+    layer = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    paste_center(layer, w, c, c + (inner + outer) / 2)
+    for rot in (0, 90, 180, 270):
+        im.alpha_composite(layer.rotate(rot, resample=Image.BICUBIC))
+    im.convert('RGB').save(OUT)
+    print('wrote', OUT, wid, hgt)
 
 
 if __name__ == '__main__':
