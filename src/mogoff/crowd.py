@@ -1,13 +1,15 @@
-"""crowd plug-in: catalogue item cutouts as the audience.
+"""crowd plug-in: museum objects as the audience.
 
-Every seat in scene/seats gets one catalogue cutout (assets/catalogue,
-RGBA PNGs listed in index.csv) on a camera-facing quad standing on the seat
-top. One Geometry COMP per catalogue item instances its quads from a Script
-CHOP; an Execute DAT animates all seats every frame: idle bobbing, a Mexican
+Every seat in scene/seats gets one museum model (assets/museum/index.csv:
+id,obj,tex,r,g,b; OBJs about 1 unit tall, facing +Z, with a JPG texture),
+standing on the seat top and facing the ring; the models repeat to fill the
+arena. Without museum models it falls back to the catalogue cutouts
+(assets/catalogue) on quads. One Geometry COMP per item instances it from a
+Script CHOP; an Execute DAT animates all seats every frame: idle bobbing, a Mexican
 wave that runs around the arena, and a jump when the director's `shake`
 channel spikes (hits).
 
-Without cutouts on disk the crowd falls back to tinted blank cards, so the
+Without models or cutouts on disk the crowd falls back to tinted blank cards, so the
 cube always has an audience. Seat-to-item assignment follows the root Seed.
 """
 import csv
@@ -19,9 +21,11 @@ import random
 import numpy as np
 import td
 
-from .util import create, geo, flag_out, setp, log, asset, exists, read_text
+from .util import create, geo, flag_out, setp, log, wire, Expr, asset, exists, read_text
 
 CATALOGUE_DIR = 'assets/catalogue'
+MUSEUM_DIR = 'assets/museum'
+MODEL_HEIGHT = 1.25        # museum model height in metres at scale 1
 MAX_ITEMS = 48
 EMPTY_SEATS = 0.12        # fraction of seats left empty
 CARD_SIZE = 0.95          # quad height/width in metres at scale 1
@@ -64,6 +68,26 @@ def load_catalogue():
     return items
 
 
+def load_museum():
+    """[(id, obj_file_par, jpg_file_par or None, (r, g, b))] from index.csv."""
+    items = []
+    index = MUSEUM_DIR + '/index.csv'
+    if not exists(index):
+        return items
+    for row in csv.DictReader(io.StringIO(read_text(index))):
+        obj = MUSEUM_DIR + '/' + (row.get('obj') or '')
+        if not row.get('obj') or not exists(obj):
+            continue
+        tex = MUSEUM_DIR + '/' + (row.get('tex') or '')
+        try:
+            rgb = tuple(float(row[k]) / 255.0 for k in ('r', 'g', 'b'))
+        except (KeyError, ValueError):
+            rgb = (0.8, 0.8, 0.8)
+        items.append((row.get('id') or os.path.splitext(os.path.basename(obj))[0], asset(obj),
+                      asset(tex) if row.get('tex') and exists(tex) else None, rgb))
+    return items
+
+
 def _seats(ctx):
     t = td.op(ctx['seats'])
     cols = [t[0, c].val for c in range(t.numCols)]
@@ -84,13 +108,17 @@ def _seed(ctx):
 def build(comp, ctx):
     C = ctx['config']
     rnd = random.Random(_seed(ctx) * 7919 + 17)
-    catalogue = load_catalogue()
+    museum = load_museum()
+    if museum:
+        catalogue = [(i, tex, rgb, obj) for i, obj, tex, rgb in museum]
+    else:
+        catalogue = [(i, png, rgb, None) for i, png, rgb in load_catalogue()]
     rnd.shuffle(catalogue)
     catalogue = catalogue[:MAX_ITEMS]
     if not catalogue:
         log('WARN crowd: no catalogue cutouts in', CATALOGUE_DIR, '- using blank cards')
         catalogue = [('blank{}'.format(i), None,
-                      (0.4 + 0.5 * rnd.random(), 0.3 + 0.5 * rnd.random(), 0.4 + 0.5 * rnd.random()))
+                      (0.4 + 0.5 * rnd.random(), 0.3 + 0.5 * rnd.random(), 0.4 + 0.5 * rnd.random()), None)
                      for i in range(6)]
     n_items = len(catalogue)
 
@@ -107,7 +135,7 @@ def build(comp, ctx):
     st = _state[comp.path] = {'items': {}, 'shake': 0.0,
                               'fighters': ctx['fighters_chop'],
                               'max_y': C.CANVAS_Y}
-    for k, (item_id, path, rgb) in enumerate(catalogue):
+    for k, (item_id, path, rgb, model) in enumerate(catalogue):
         group = groups[k]
         if not group:
             continue
@@ -118,7 +146,9 @@ def build(comp, ctx):
             tex = create(textures, 'moviefileinTOP', name, 0, -k * 120, file=path)
             setp(tex, filtertype='nearest')
         mat = ctx['make_mat'](comp, 'mat_' + name, (1, 1, 1), tex=tex, affine=True, x=-200, y=y)
-        setp(mat, cullface='neither', alphatest=True, alphafunc='greater', alphathreshold=0.5)
+        setp(mat, cullface='neither')
+        if model is None:
+            setp(mat, alphatest=True, alphafunc='greater', alphathreshold=0.5)
 
         n = len(group)
         base = np.zeros((n, 6), dtype=np.float32)   # tx ty tz ry scale phase
@@ -126,16 +156,25 @@ def build(comp, ctx):
         for i, (tx, ty, tz, ry, row) in enumerate(group):
             base[i] = (tx, ty, tz, ry, rnd.uniform(*SCALE_RANGE), rnd.uniform(0, math.tau))
             shade = 0.85 + 0.15 * rnd.random() - 0.04 * row
-            tint[i] = rgb if path is None else (shade, shade, shade)
+            tint[i] = (shade, shade, shade) if path is not None else \
+                tuple(c * shade for c in rgb) if model is not None else rgb
         ang = np.arctan2(base[:, 0], base[:, 2])     # seat angle around the ring
         st['items'][name] = {'base': base, 'tint': tint, 'ang': ang,
                              'speed': np.array([rnd.uniform(1.6, 3.2) for _ in range(n)],
                                                dtype=np.float32)}
 
         g = geo(comp, name, 0, y, material=mat)
-        card = create(g, 'rectangleSOP', 'card', 0, 0, sizex=CARD_SIZE, sizey=CARD_SIZE,
-                      ty=CARD_SIZE * 0.5, texture='face')
-        flag_out(card)
+        if model is not None:
+            create(g, 'fileinSOP', 'model', 0, 0, file=model)
+            # Stand the model on the seat: bottom of its bounds at y = 0.
+            fit = create(g, 'transformSOP', 'fit', 200, 0, scale=MODEL_HEIGHT)
+            wire(g.op('model'), fit)
+            setp(fit, ty=Expr("-op('model').min[1] * {}".format(MODEL_HEIGHT)))
+            flag_out(fit)
+        else:
+            card = create(g, 'rectangleSOP', 'card', 0, 0, sizex=CARD_SIZE, sizey=CARD_SIZE,
+                          ty=CARD_SIZE * 0.5, texture='face')
+            flag_out(card)
         cb = create(comp, 'textDAT', 'xf_cb_' + name, 200, y - 60)
         cb.text = CHOP_CB_TEXT
         chop = create(comp, 'scriptCHOP', 'xf_' + name, 200, y, callbacks=cb.path)
@@ -151,7 +190,7 @@ def build(comp, ctx):
     ex.par.framestart = True
     ex.par.active = True
     update(comp)
-    log('crowd:', len(seats), 'seats,', n_items, 'catalogue items')
+    log('crowd:', len(seats), 'seats,', n_items, 'museum models' if museum else 'catalogue items')
 
 
 def _shake(st):
