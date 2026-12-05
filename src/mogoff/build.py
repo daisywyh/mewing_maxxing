@@ -27,7 +27,7 @@ def _custom_pars(root):
     p.default, p.normMin, p.normMax = 31, 2, 255
     p = page.appendFloat('Dither', label='Dither')[0]
     p.default, p.normMin, p.normMax = 1.0, 0.0, 2.0
-    page.appendToggle('Guides', label='Side Labels')[0].default = True
+    page.appendToggle('Guides', label='Side Labels')[0].default = False
     page.appendToggle('Record', label='Record Sides To renders/')[0].default = False
     page.appendInt('Seed', label='Seed')[0].default = 0
     for p in root.customPars:
