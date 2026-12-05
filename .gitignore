@@ -4,3 +4,4 @@ Backup/
 *.[0-9][0-9].toe
 __pycache__/
 .DS_Store
+tools/.mewing_cache.npz
