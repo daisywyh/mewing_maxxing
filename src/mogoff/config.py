@@ -17,6 +17,9 @@ APRON_HALF = 3.45         # platform edge
 POST_TOP = CANVAS_Y + 1.7
 ROPE_HEIGHTS = (0.45, 0.9, 1.35)   # above the canvas, bottom to top
 ROPE_RADIUS = 0.035
+# Square corner posts sit flush in the cube corners: their two outer faces lie
+# on the glass of the two adjoining LED faces, half the post on each screen.
+POST_HALF = 0.15
 
 # Fighters (floating heads)
 HEAD_Y = CANVAS_Y + 1.35  # default head centre height
@@ -39,7 +42,7 @@ SKY_RADIUS = 80.0
 # from yaw 90*(k-1): side 1 from +Z, 2 from +X, 3 from -Z, 4 from -X, so the
 # right edge of face k meets the left edge of face k+1 at a shared post.
 CUBE_BOTTOM = CANVAS_Y - 0.3   # world height of each face's bottom edge
-CUBE_EYE = 2.5                 # viewer distance behind the glass, in face half-widths
+CUBE_EYE = 3.5                 # viewer distance behind the glass, in face half-widths
 CUBE_DEPTH = 0.06              # keep geometry this far in front of the glass (ropes)
 
 # Palette (linear-ish 0..1)

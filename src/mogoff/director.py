@@ -55,7 +55,7 @@ KO = 4.0
 COUNTDOWN = 5.0
 IMPLODE = 6.0
 DEFAULT_ROSTER = 24
-HEAD_LIMIT = 2.4
+HEAD_LIMIT = 1.8   # keeps the fighters off the screen seams at the cube corners
 # The fight line sits off the cube's camera axes so that from behind either
 # head the other one is still in view; circling sways around it.
 FIGHT_AXIS = math.radians(45.0)
