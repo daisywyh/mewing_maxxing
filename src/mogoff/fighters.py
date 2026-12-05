@@ -29,6 +29,7 @@ from .util import create, geo, flag_out, setp, Expr, text_dat, asset, read_text
 DEMO_PERIOD = 16.0
 OBJ_UNTIL = 0.04        # morph below which the item is the solid object
 HEAD_AT = 0.92          # morph from which the head is solid
+SIZE = 2.0              # overall fighter size
 MUSEUM = 'assets/museum/'
 FACE = 'assets/face/'
 
@@ -200,11 +201,11 @@ def update(comp):
         obj = morph < OBJ_UNTIL
         head = morph >= HEAD_AT
         card = float(comp.fetch('card', 0.9))
-        comp.op('obj' + W).par.scale = vis * card if obj else 0.0
-        comp.op('dots' + W).par.scale = vis if not (obj or head) else 0.0
+        comp.op('obj' + W).par.scale = SIZE * vis * card if obj else 0.0
+        comp.op('dots' + W).par.scale = SIZE * vis if not (obj or head) else 0.0
         comp.op('fighter' + W).op('blend').par.input1weight = grot
         for n in ('fighter',):
             g = comp.op(n + W)
-            g.par.scale = vis * (1.0 - im) if head else 0.0
+            g.par.scale = SIZE * vis * (1.0 - im) if head else 0.0
             g.par.rz = 540.0 * im
     comp.store('items', current)
