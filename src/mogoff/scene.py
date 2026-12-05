@@ -63,8 +63,6 @@ def build(root):
     # Circular MOG OFF logo, baked by tools/ring_logo.py
     canvas_tex = create(texs, 'moviefileinTOP', 'canvas_logo', 0, 0,
                         file=asset('assets/ring/logo.png'))
-    apron_tex = _text_tex(texs, 'apron_text', 'MOG OFF', C.COL_APRON,
-                          (1.0, 1.0, 1.0), size=256, fontsize=48, y=-150)
     floor_tex = create(texs, 'noiseTOP', 'floor_noise', 0, -300,
                        outputresolution='custom', resolutionw=64, resolutionh=64,
                        mono=True, amp=0.25, offset=0.85)
@@ -72,13 +70,15 @@ def build(root):
     def mat(name, color, **kw):
         return make_ps1_mat(mats, name, color, **kw)
 
-    m_canvas = mat('canvas', (1, 1, 1), tex=canvas_tex, affine=True)
-    m_apron = mat('apron', (1, 1, 1), tex=apron_tex, affine=True)
-    m_post = mat('post', C.COL_POST)
-    m_ropes = [mat('rope{}'.format(i), c) for i, c in enumerate(C.COL_ROPES)]
-    m_red = mat('pad_red', C.COL_PAD_RED)
-    m_blue = mat('pad_blue', C.COL_PAD_BLUE)
-    m_white = mat('pad_white', C.COL_PAD_WHITE)
+    # The ring sits on the glass of the cube, so it gets no PS1 jitter: its
+    # edges would flicker along the screen borders and seams.
+    m_canvas = mat('canvas', (1, 1, 1), tex=canvas_tex, affine=True, snap=False)
+    m_apron = mat('apron', C.COL_APRON, unlit=True, snap=False)
+    m_post = mat('post', C.COL_POST, snap=False)
+    m_ropes = [mat('rope{}'.format(i), c, snap=False) for i, c in enumerate(C.COL_ROPES)]
+    m_red = mat('pad_red', C.COL_PAD_RED, snap=False)
+    m_blue = mat('pad_blue', C.COL_PAD_BLUE, snap=False)
+    m_white = mat('pad_white', C.COL_PAD_WHITE, snap=False)
     m_floor = mat('floor', C.COL_FLOOR, tex=floor_tex)
     m_bleach = mat('bleacher', C.COL_BLEACHER)
     m_truss = mat('truss', C.COL_TRUSS)

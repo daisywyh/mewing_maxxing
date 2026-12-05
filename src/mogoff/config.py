@@ -13,7 +13,7 @@ WOBBLE_RATE = 8.0
 # Ring geometry
 CANVAS_Y = 1.0            # top of the canvas (ring floor)
 RING_HALF = 3.0           # ropes / posts sit at +-RING_HALF on X and Z
-APRON_HALF = 3.45         # platform edge
+APRON_HALF = RING_HALF    # platform edge, flush with the glass
 POST_TOP = CANVAS_Y + 1.7
 ROPE_HEIGHTS = (0.45, 0.9, 1.35)   # above the canvas, bottom to top
 ROPE_RADIUS = 0.035

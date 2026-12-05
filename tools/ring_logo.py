@@ -14,7 +14,7 @@ FONT = os.path.join(ROOT, 'assets', 'ring', 'fonts', 'RussoOne-Regular.ttf')
 OUT = os.path.join(ROOT, 'assets', 'ring', 'logo.png')
 
 S = 1024                       # texture size, covers the whole canvas
-APRON_HALF = 3.45               # config.APRON_HALF: the canvas is 2x this wide
+APRON_HALF = 3.0                # config.APRON_HALF: the canvas is 2x this wide
 CANVAS = (33, 77, 217)         # config.COL_CANVAS
 NAVY = (14, 18, 60)
 RED = (214, 32, 38)
