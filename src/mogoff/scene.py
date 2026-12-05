@@ -98,30 +98,35 @@ def build(root):
                   rows=24, cols=24, ty=Y)
     flag_out(grid)
 
-    # Corner posts
+    # Corner posts, flush in the cube corners (see config POST_HALF)
+    P = C.POST_HALF
     post_h = C.POST_TOP - Y + 0.05
     g = geo(s, 'ring_posts', 0, -300, material=m_post)
-    _tubes(g, [(sx * R, Y + post_h / 2.0, sz * R, 'y', post_h, 0.09)
-               for sx in (-1, 1) for sz in (-1, 1)], cols=8)
+    _boxes(g, [(sx * (R - P), Y + post_h / 2.0, sz * (R - P), 2 * P, post_h, 2 * P)
+               for sx in (-1, 1) for sz in (-1, 1)])
 
-    # Ropes: one geo per colour, four sides each
-    span = 2 * R
+    # Ropes: one geo per colour, four sides each, lying on the glass and
+    # running into the posts so they turn the corner with them
+    span = 2 * (R - P)
+    e = R - C.ROPE_RADIUS
     for i, h in enumerate(C.ROPE_HEIGHTS):
         g = geo(s, 'ring_ropes{}'.format(i), 0, -450 - i * 150, material=m_ropes[i])
         y = Y + h
-        _tubes(g, [(0, y, R, 'x', span, C.ROPE_RADIUS),
-                   (0, y, -R, 'x', span, C.ROPE_RADIUS),
-                   (R, y, 0, 'z', span, C.ROPE_RADIUS),
-                   (-R, y, 0, 'z', span, C.ROPE_RADIUS)])
+        _tubes(g, [(0, y, e, 'x', span, C.ROPE_RADIUS),
+                   (0, y, -e, 'x', span, C.ROPE_RADIUS),
+                   (e, y, 0, 'z', span, C.ROPE_RADIUS),
+                   (-e, y, 0, 'z', span, C.ROPE_RADIUS)])
 
-    # Turnbuckle pads: red corner (-,-), blue corner (+,+), neutrals white
+    # Turnbuckle pads: red corner (-,-), blue corner (+,+), neutrals white.
+    # Flush with the glass like the posts, a little wider inwards.
     corners = {'pad_red': [(-1, -1)], 'pad_blue': [(1, 1)], 'pad_white': [(1, -1), (-1, 1)]}
+    q = P + 0.03
     for k, (name, cs) in enumerate(corners.items()):
         g = geo(s, 'ring_' + name, 200, -k * 150, material=mats.op(name))
         specs = []
         for sx, sz in cs:
             for h in C.ROPE_HEIGHTS:
-                specs.append((sx * (R - 0.02), Y + h, sz * (R - 0.02), 0.22, 0.26, 0.22))
+                specs.append((sx * (R - q), Y + h, sz * (R - q), 2 * q, 0.26, 2 * q))
         _boxes(g, specs)
 
     # Arena floor

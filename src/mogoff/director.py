@@ -55,7 +55,7 @@ KO = 4.0
 COUNTDOWN = 5.0
 IMPLODE = 6.0
 DEFAULT_ROSTER = 24
-HEAD_LIMIT = 2.4
+HEAD_LIMIT = 1.8   # keeps the fighters off the screen seams at the cube corners
 
 EXEC_TEXT = '''import mogoff.director
 def onFrameStart(frame):
