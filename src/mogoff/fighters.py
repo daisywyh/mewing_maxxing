@@ -93,8 +93,13 @@ def build(comp, ctx):
 
 
 def _bind(g, chop, who):
-    for axis in ('tx', 'ty', 'tz', 'ry'):
+    for axis in ('tx', 'ty', 'tz'):
         setp(g, **{axis: Expr("op('{}')['{}_{}']".format(chop, who, axis))})
+    # always face the opponent (ignores the director's spins on a_ry / b_ry)
+    o = 'b' if who == 'a' else 'a'
+    c = "op('{}')".format(chop)
+    setp(g, ry=Expr("math.degrees(math.atan2({c}['{o}_tx'] - {c}['{w}_tx'], "
+                    "{c}['{o}_tz'] - {c}['{w}_tz']))".format(c=c, o=o, w=who)))
 
 
 def _demo(t, who, seed):
