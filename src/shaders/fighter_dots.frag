@@ -28,18 +28,21 @@ void main()
 	vec3 p1 = mix(pf, pm, uM.y);
 	p1.z += 0.008 * uM.y * sin(uM.w * 9.0 + h * 40.0);
 
-	float k = clamp((uM.x - 0.04 - 0.25 * h) / 0.6, 0.0, 1.0);
+	// sweep top to bottom (by target height) with a little per-dot jitter
+	float delay = 0.58 * clamp(0.5 - p1.y, 0.0, 1.0) + 0.05 * h;
+	float k = clamp((uM.x - 0.04 - delay) / 0.32, 0.0, 1.0);
 	k = k * k * (3.0 - 2.0 * k);
 	vec3 p = mix(p0, p1, k);
 
-	float sw = sin(k * 3.14159);
-	float ang = sw * (2.2 + 1.2 * h);
-	float c = cos(ang), s = sin(ang);
-	p.xy = mat2(c, s, -s, c) * p.xy;
-	p.xy *= 1.0 + 0.3 * sw * (0.3 + h2);
-	p.z += 0.15 * sw * (h2 - 0.2);
+	// each dot flies its own arc: bulge sideways off its straight path and
+	// towards the camera; no shared spin, so the cloud never rounds into a ball
+	float arc = sin(k * 3.14159);
+	vec2 d = p1.xy - p0.xy;
+	vec2 perp = length(d) > 1e-4 ? normalize(vec2(-d.y, d.x)) : vec2(0.0);
+	p.xy += perp * arc * (0.04 + 0.12 * length(d)) * (h2 < 0.5 ? 1.0 : -0.6);
+	p.z += arc * (0.05 + 0.06 * h2);
 
-	float size = mix(s0, uS.z * 1.25, k) * (1.0 - 0.3 * sw);
+	float size = mix(s0, uS.z * 1.25, k) * (1.0 - 0.2 * arc);
 
 	float im = uM.z;
 	if (im > 0.0) {
