@@ -60,8 +60,9 @@ def build(root):
     mats = create(s, 'baseCOMP', 'mats', 800, 0, clear=True)
     texs = create(s, 'baseCOMP', 'textures', 800, -200, clear=True)
 
-    canvas_tex = _text_tex(texs, 'canvas_logo', 'MOG\nOFF', C.COL_CANVAS,
-                           (1.0, 0.85, 0.1), size=256, fontsize=70)
+    # Circular MOG OFF logo, baked by tools/ring_logo.py
+    canvas_tex = create(texs, 'moviefileinTOP', 'canvas_logo', 0, 0,
+                        file='assets/ring/logo.png')
     apron_tex = _text_tex(texs, 'apron_text', 'MOG OFF', C.COL_APRON,
                           (1.0, 1.0, 1.0), size=256, fontsize=48, y=-150)
     floor_tex = create(texs, 'noiseTOP', 'floor_noise', 0, -300,
@@ -91,7 +92,7 @@ def build(root):
     _boxes(g, [(0, Y / 2.0 - 0.02, 0, A * 2, Y - 0.04, A * 2)])
     g = geo(s, 'ring_canvas', 0, -150, material=m_canvas)
     grid = create(g, 'gridSOP', 'grid', 0, 0, orient='zx', sizex=A * 2, sizey=A * 2,
-                  rows=8, cols=8, ty=Y)
+                  rows=24, cols=24, ty=Y)
     flag_out(grid)
 
     # Corner posts
