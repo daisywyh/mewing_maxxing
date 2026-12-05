@@ -121,11 +121,13 @@ the camera framing. Use `ctx['make_mat'](comp, name, color, tex=top,
 affine=True)` for the PS1 look, or any MAT. Everything under
 `fighters/*` is rendered by all four cameras.
 
-Implemented in `fighters.py`: obamify, dots only. Each item starts as a 3D
-object (cutout puffed out like a pillow) made of GRID x GRID dots of its own
-pixels; the dots swirl into the mewing face, paired by colour
-(`tools/swirl_maps.py` -> `assets/catalogue/swirl/`, `assets/face/target*.png`),
-push towards the mog face with grotesque, and collapse on implode. Optional
+Implemented in `fighters.py`: obamify with solid ends. Each item starts as a
+solid 3D object (cutout puffed out like a pillow, Script SOP
+`fighter_obj.py`), breaks into GRID x GRID dots of its own pixels that swirl
+into an egg-shaped head, paired by colour (`tools/swirl_maps.py` ->
+`assets/catalogue/swirl/`, `assets/face/target*.png`), and the dots become a
+solid head: sculpted face mesh (`assets/face/{face,mog}.obj`, blended with
+grotesque) skinned with the face photo, plus a hair-coloured skull. Optional
 channels in `director/fighters`: `a_item a_morph a_grot a_implode` (and b_).
 Without them it follows `director/state` (a_item, a_mog, a_wins, a_vis,
 implode phase).

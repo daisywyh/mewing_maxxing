@@ -30,8 +30,8 @@ void main()
 	p1.z += 0.008 * uM.y * sin(uM.w * 9.0 + h * 40.0);
 
 	// sweep top to bottom (by target height) with a little per-dot jitter
-	float delay = 0.58 * clamp(0.5 - p1.y, 0.0, 1.0) + 0.05 * h;
-	float k = clamp((uM.x - 0.04 - delay) / 0.32, 0.0, 1.0);
+	float delay = 0.5 * clamp(0.5 - p1.y, 0.0, 1.0) + 0.05 * h;
+	float k = clamp((uM.x - 0.04 - delay) / 0.3, 0.0, 1.0);
 	k = k * k * (3.0 - 2.0 * k);
 	vec3 p = mix(p0, p1, k);
 
