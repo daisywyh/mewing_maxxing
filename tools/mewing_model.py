@@ -21,6 +21,7 @@ SRC = os.path.expanduser('~/work/glb/model.glb')
 RES = 84
 HEIGHT = 0.95
 TILT = 15.0
+USPAN = 1.05            # u range of the head texture (seam overlap)
 
 
 def load_glb(path):
@@ -77,11 +78,30 @@ def mog(v):
     return m
 
 
-def write_obj(path, v, f, uv):
+def cyl_uv(v, f):
+    """Cylindrical uv around +Y (front +Z at u = 0.5 / USPAN, seam at the back).
+    Faces across the seam get extra vt with u + 1, so the texture spans USPAN."""
+    u = np.arctan2(v[:, 0], v[:, 2]) / (2 * np.pi) + 0.5
+    h = (v[:, 1] - v[:, 1].min()) / np.ptp(v[:, 1])
+    vt, ft = [np.column_stack([u, h])], f.copy()
+    cu = u[f]
+    wrap = (cu.max(1) - cu.min(1)) > 0.5
+    lo = wrap[:, None] & (cu < 0.5)
+    idx = np.nonzero(lo)
+    extra = np.column_stack([u[f[idx]] + 1.0, h[f[idx]]])
+    ft[idx] = len(v) + np.arange(len(extra))
+    vt = np.vstack(vt + [extra])
+    vt[:, 0] /= USPAN
+    return vt, ft
+
+
+def write_obj(path, v, f, vt, ft):
     with open(path, 'w') as o:
         o.write(''.join('v %.5f %.5f %.5f\n' % tuple(p) for p in v))
-        o.write(''.join('vt %.5f %.5f\n' % tuple(t) for t in uv))
-        o.write(''.join('f %d/%d %d/%d %d/%d\n' % (a, a, b, b, c, c) for a, b, c in f + 1))
+        o.write(''.join('vt %.5f %.5f\n' % tuple(t) for t in vt))
+        o.write(''.join('f %d/%d %d/%d %d/%d\n' % tuple(x) for x in
+                        np.column_stack([f[:, 0], ft[:, 0], f[:, 1], ft[:, 1],
+                                         f[:, 2], ft[:, 2]]) + 1))
 
 
 def main():
@@ -93,9 +113,9 @@ def main():
     v[:, 1], v[:, 2] = np.cos(t) * y - np.sin(t) * z, np.sin(t) * y + np.cos(t) * z
     v -= (v.min(0) + v.max(0)) / 2
     v *= HEIGHT / (v[:, 1].max() - v[:, 1].min())
-    uv = np.clip(v[:, :2] / HEIGHT + 0.5, 0, 1)
-    write_obj(os.path.join(ROOT, 'assets/face/mewing.obj'), v, f, uv)
-    write_obj(os.path.join(ROOT, 'assets/face/mewing_mog.obj'), mog(v), f, uv)
+    vt, ft = cyl_uv(v, f)
+    write_obj(os.path.join(ROOT, 'assets/face/mewing.obj'), v, f, vt, ft)
+    write_obj(os.path.join(ROOT, 'assets/face/mewing_mog.obj'), mog(v), f, vt, ft)
     np.savez(os.path.join(ROOT, 'tools/.mewing_cache.npz'), v=v, f=f)
     print(len(v), 'points', len(f), 'tris', v.min(0).round(3), v.max(0).round(3))
 
