@@ -15,8 +15,12 @@ max extent 1, uv v up):
   assets/museum/swirl/<id>.png      16-bit RGBA: rgb = start point on the piece
                                     * 0.5 + 0.5 for head point i, a = pitch / 0.05
   assets/museum/swirl/<id>_col.png  8-bit: its texture colour there
+  assets/museum/head/<id>.jpg       the piece's surface wrapped onto the head
+                                    (cylindrical, matching mewing.obj uv), so
+                                    the solid head keeps its material
 Pairing matches colours (sorted by brightness, then random swaps on colour +
-a little distance), so the piece's own colours redraw the head.
+a little distance) against the head texture times shading, so the piece's own
+colours redraw the head and land as the solid head's material.
 """
 import csv
 import json
@@ -26,13 +30,15 @@ import cv2
 import numpy as np
 
 from face_mesh import ROOT
-from mewing_model import mog
+from mewing_model import mog, USPAN
 
 GRID = 160
 N = GRID * GRID
 CARD = 0.9
 MUSEUM = 'assets/museum'
 ITERS = 400
+HEAD_W, HEAD_H = 1024, 512
+HEAD_PTS = 4_000_000
 
 
 def grid_points(mask, n):
@@ -78,7 +84,9 @@ def target():
     lum = 0.15 + 0.8 * np.clip((nrm[t] * light).sum(-1), 0, 1)
     col = np.repeat(lum[:, None], 3, 1).astype(np.float32)
     uv = face[:, :2] / 0.95 + 0.5
-    return col, uv, face
+    cyl = np.column_stack([np.arctan2(face[:, 0], face[:, 2]) / (2 * np.pi) + 0.5,
+                           (face[:, 1] - v[:, 1].min()) / np.ptp(v[:, 1])])
+    return col, uv, cyl
 
 
 def load_obj(path):
@@ -116,6 +124,44 @@ def sample_item(obj, tex, rng):
     return pos, col[:, ::-1].astype(np.float32) / 255.0, np.sqrt(area.sum() / N)
 
 
+def head_tex(obj, tex, rng):
+    """The piece's outermost surface seen from its vertical axis, unrolled to
+    the head's cylindrical uv (u over 0..USPAN, v up)."""
+    v, vt, f, ft = load_obj(obj)
+    tri = v[f]
+    area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    t = rng.choice(len(f), HEAD_PTS, p=area / area.sum())
+    r1, r2 = np.sqrt(rng.random(HEAD_PTS)), rng.random(HEAD_PTS)
+    bary = np.stack([1 - r1, r1 * (1 - r2), r1 * r2], -1)[:, :, None]
+    pos = (v[f[t]] * bary).sum(1)
+    uv = (vt[ft[t]] * bary).sum(1) % 1.0
+    img = cv2.imread(tex)
+    h, w = img.shape[:2]
+    col = img[((1 - uv[:, 1]) * (h - 1)).astype(int), (uv[:, 0] * (w - 1)).astype(int)]
+    w0 = int(round(HEAD_W / USPAN))
+    u = np.arctan2(pos[:, 0], pos[:, 2]) / (2 * np.pi) + 0.5
+    hh = (pos[:, 1] - v[:, 1].min()) / np.ptp(v[:, 1])
+    x = np.minimum((u * w0).astype(int), w0 - 1)
+    y = np.minimum(((1 - hh) * HEAD_H).astype(int), HEAD_H - 1)
+    r = np.hypot(pos[:, 0], pos[:, 2])
+    b = y * w0 + x
+    o = np.lexsort((r, b))
+    last = np.r_[b[o][1:] != b[o][:-1], True]
+    base = np.zeros((HEAD_H * w0, 3), np.uint8)
+    hole = np.full(HEAD_H * w0, 255, np.uint8)
+    base[b[o][last]] = col[o][last]
+    hole[b[o][last]] = 0
+    base, hole = base.reshape(HEAD_H, w0, 3), hole.reshape(HEAD_H, w0)
+    base = cv2.inpaint(base, hole, 3, cv2.INPAINT_TELEA)
+    return np.hstack([base, base[:, :HEAD_W - w0]])
+
+
+def sample_head(img, cyl):
+    x = np.minimum((cyl[:, 0] * HEAD_W / USPAN).astype(int), HEAD_W - 1)
+    y = np.minimum(((1 - cyl[:, 1]) * HEAD_H).astype(int), HEAD_H - 1)
+    return img[y, x][:, ::-1].astype(np.float32) / 255.0
+
+
 def pair(s_pos, s_col, t_col, t_uv, rng):
     """assign[i] = item dot that flies to target dot i: like colours, nearby places."""
     lw = np.array([0.3, 0.59, 0.11])
@@ -138,16 +184,22 @@ def pair(s_pos, s_col, t_col, t_uv, rng):
 
 
 def main():
-    t_col, t_uv, face = target()
+    shade, t_uv, cyl = target()
     rng = np.random.default_rng(7)
     out_dir = os.path.join(ROOT, MUSEUM, 'swirl')
+    head_dir = os.path.join(ROOT, MUSEUM, 'head')
     os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(head_dir, exist_ok=True)
     with open(os.path.join(ROOT, MUSEUM, 'index.csv')) as f:
         rows = list(csv.DictReader(f))
     for r in rows:
         pos, col, pitch = sample_item(os.path.join(ROOT, MUSEUM, r['obj']),
                                       os.path.join(ROOT, MUSEUM, r['tex']), rng)
-        a = pair(pos, col, t_col, t_uv, rng)
+        ht = head_tex(os.path.join(ROOT, MUSEUM, r['obj']),
+                      os.path.join(ROOT, MUSEUM, r['tex']), rng)
+        cv2.imwrite(os.path.join(head_dir, r['id'] + '.jpg'), ht,
+                    [cv2.IMWRITE_JPEG_QUALITY, 90])
+        a = pair(pos, col, shade * sample_head(ht, cyl), t_uv, rng)
         m = np.column_stack([pos[a] * 0.5 + 0.5, np.full(N, pitch / 0.05)])
         m = m.reshape(GRID, GRID, 4).clip(0, 1)[:, :, [2, 1, 0, 3]]
         cv2.imwrite(os.path.join(out_dir, r['id'] + '.png'), (m * 65535).astype(np.uint16))
