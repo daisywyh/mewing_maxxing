@@ -4,7 +4,8 @@
 relative to this directory; `r,g,b` are the decoded JPEG's mean sRGB
 channels, each in the range 0–255. The final UTF-8 `name` column contains the
 museum object's display name, based on the source GLB filename. The `id`
-column stays a stable identifier for consumers. Each mesh is centred on its
+column stays a stable identifier for consumers. `short` is the name the HUD shows over the
+health bar (short enough to stay large) and `subtitle` the rest of the name. Each mesh is centred on its
 bounds, one unit tall, Y up and front towards +Z. Use the paired 512 × 512 JPEG as
 the colour map; OBJ texture coordinates have `v=0` at its bottom edge.
 

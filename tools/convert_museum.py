@@ -14,7 +14,22 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/museum'
 TEXTURE_SIZE = 512
 TARGET_FACES = 20_000
-INDEX_COLUMNS = ('id', 'obj', 'tex', 'r', 'g', 'b', 'name')
+INDEX_COLUMNS = ('id', 'obj', 'tex', 'r', 'g', 'b', 'name', 'short', 'subtitle')
+# HUD fighter name (readable from the floor) and subtitle with the rest.
+SHORT_NAMES = {
+    'jennings_dog': ('Jennings Dog', ''),
+    'roy_priest': ('Roy', 'High Priest of Amun'),
+    'cesar': ('César', 'Louvre'),
+    'lewis_queen': ('Lewis Queen', 'Lewis Chessmen'),
+    'lewis_king': ('Lewis King', 'Lewis Chessmen'),
+    'mass_chalice': ('Mass Chalice', ''),
+    'nefertiti': ('Nefertiti', 'Bust'),
+    'zeus': ('Zeus', 'Colossal Marble Bust'),
+    'amenemhat': ('Amenemhat III', 'Granite Head'),
+    'xiuhcoatl': ('Xiuhcoatl', 'Fire Serpent'),
+    'horus_falcon': ('Horus Falcon', ''),
+    'hoa_hakananaia': ("Hoa Hakananai'a", ''),
+}
 SOURCES = {
     'jennings_dog': ('the_jennings_dog', 'The Jennings Dog'),
     'roy_priest': ('a_statue_of_roy_high_priest_of_amun', 'Statue of Roy, High Priest of Amun'),
@@ -158,7 +173,8 @@ def write_index(output):
             obj, tex = item + '.obj', item + '.jpg'
             with Image.open(output / tex) as image:
                 rgb = np.asarray(image).mean(axis=(0, 1))
-            writer.writerow((item, obj, tex, *(f'{x:.6f}' for x in rgb), name))
+            writer.writerow((item, obj, tex, *(f'{x:.6f}' for x in rgb), name,
+                             *SHORT_NAMES.get(item, (name, ''))))
 
 
 def convert(source, output):
