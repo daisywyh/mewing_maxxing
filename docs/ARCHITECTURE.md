@@ -85,6 +85,15 @@ the camera framing. Use `ctx['make_mat'](comp, name, color, tex=top,
 affine=True)` for the PS1 look, or any MAT. Everything under
 `fighters/*` is rendered by all four cameras.
 
+Implemented in `fighters.py`: each head is 64x64 instanced points that fly
+from the catalogue cutout (a flat card) to the mewing face, plus a shell
+for the back of the head. Optional channels in `director/fighters` drive it
+(missing ones fall back to a built-in demo cycle):
+`a_item b_item` (row of `assets/catalogue/index.csv`, wraps),
+`a_morph b_morph` (0 item -> 1 mewing face), `a_grot b_grot` (grotesque),
+`a_implode b_implode` (crumple to a ball). Morph data is precomputed by
+`tools/morph_maps.py` into `assets/catalogue/morph/` and `assets/face/`.
+
 ### crowd (catalogue cutouts)
 
 Put Geometry COMPs in `crowd/`. `scene/seats` has one row per seat
