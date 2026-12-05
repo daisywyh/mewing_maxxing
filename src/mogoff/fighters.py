@@ -30,7 +30,7 @@ from .util import create, geo, flag_out, setp, Expr, text_dat, asset, read_text
 DEMO_PERIOD = 16.0
 OBJ_UNTIL = 0.04        # morph below which the item is the solid object
 HEAD_AT = 0.92          # morph from which the head is solid
-SIZE = 2.0              # overall fighter size
+SIZE = 3.0              # overall fighter size (grows up from its base)
 MUSEUM = 'assets/museum/'
 FACE = 'assets/face/'
 
@@ -119,6 +119,7 @@ def build(comp, ctx):
 
 
 def _bind(g, chop, who):
+    setp(g, py=-0.48)    # scale about the base so bigger fighters stay on the canvas
     for axis in ('tx', 'ty', 'tz'):
         setp(g, **{axis: Expr("op('{}')['{}_{}']".format(chop, who, axis))})
     # always face the opponent (ignores the director's spins on a_ry / b_ry)
