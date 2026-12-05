@@ -12,9 +12,8 @@ Driven by optional channels in director/fighters (0..1 unless noted):
   a_morph b_morph      0 catalogue item -> 1 mewing face
   a_grot b_grot        grotesque exaggeration (lips, brow, hollow cheeks, jaw)
   a_implode b_implode  crumple and collapse into a small ball
-Missing channels fall back to a built-in demo cycle (item, morph, grotesque,
-implode, next random item), so the heads animate before the fight loop
-drives them.
+Without them it follows director/state (a_item, a_mog, a_wins -> grotesque,
+a_vis, implode phase -> implode), and without that a built-in demo cycle.
 """
 import csv
 import math
@@ -126,21 +125,44 @@ def _demo(t, who, seed):
     return item, ramp(2.0, 6.0), ramp(7.0, 11.0), ramp(12.0, 14.5)
 
 
+def _from_state(st, who, t):
+    """Map director/state (fight loop) to item, morph, grot, implode, vis."""
+    def ch(n, d=0.0):
+        c = st[n]
+        return float(c.eval()) if c is not None else d
+    item = ch(who + '_item', -1)
+    if item < 0:
+        return 0, 0.0, 0.0, 0.0, 0.0
+    grot = min(1.0, ch(who + '_wins') / 3.0)
+    implode = 0.0
+    if int(ch('phase_id')) == 4:
+        pt, left = ch('phase_time'), ch('phase_left')
+        implode = min(1.0, pt / max(0.01, pt + left) * 1.2)
+        grot = 1.0
+    return item, ch(who + '_mog'), grot, implode, ch(who + '_vis', 1.0)
+
+
 def update(comp):
     root = td.op(C.ROOT_PATH)
     chop = td.op(C.ROOT_PATH + '/director/fighters')
+    state = td.op(C.ROOT_PATH + '/director/state')
+    if state is not None and state['a_item'] is None:
+        state = None
     t = td.absTime.seconds
     seed = int(root.par.Seed) if root is not None and hasattr(root.par, 'Seed') else 0
     if not _items:
         load_items()
     current = comp.fetch('items', {'a': -1, 'b': -1})
     for who in 'ab':
-        demo = _demo(t, who, seed)
-        vals = []
+        if state is not None:
+            vals = list(_from_state(state, who, t))
+        else:
+            vals = list(_demo(t, who, seed)) + [1.0]
         for j, name in enumerate(('item', 'morph', 'grot', 'implode')):
             c = chop[who + '_' + name] if chop is not None else None
-            vals.append(float(c.eval()) if c is not None else demo[j])
-        item, morph, grot, implode = vals
+            if c is not None:
+                vals[j] = float(c.eval())
+        item, morph, grot, implode, vis = vals
         idx = int(item) % len(_items)
         if idx != current.get(who):
             r = _items[idx]
@@ -153,8 +175,9 @@ def update(comp):
             o = comp.op(name + who)
             o.par.vec0valuex, o.par.vec0valuey = morph, grot
             o.par.vec0valuez, o.par.vec0valuew = implode, t
+        comp.op('fighter' + who.upper()).par.scale = vis
         k = min(1.0, max(0.0, (morph - 0.35) / 0.5))
-        k = k * k * (3 - 2 * k) * (1.0 - min(1.0, implode * 2.5))
+        k = k * k * (3 - 2 * k) * (1.0 - min(1.0, implode * 2.5)) * vis
         s = comp.op('shell' + who.upper())
         s.par.sx = k * (1.0 + 0.2 * grot)
         s.par.sy = s.par.sz = k
