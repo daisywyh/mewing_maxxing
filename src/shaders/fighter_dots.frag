@@ -24,7 +24,7 @@ void main()
 	// start: a puffed-up 3D object, dots split between its front and back skin
 	float side = h3 < 0.55 ? 1.0 : -1.0;
 	vec3 p0 = vec3((m.rg - 0.5) * uS.y, side * m.b * 0.3);
-	float s0 = m.a * 0.05 * 1.5;
+	float s0 = m.a * 0.05 * 1.3;
 
 	vec3 p1 = mix(pf, pm, uM.y);
 	p1.z += 0.008 * uM.y * sin(uM.w * 9.0 + h * 40.0);
@@ -43,7 +43,7 @@ void main()
 	p.xy += perp * arc * (0.04 + 0.12 * length(d)) * (h2 < 0.5 ? 1.0 : -0.6);
 	p.z += arc * (0.05 + 0.06 * h2);
 
-	float size = mix(s0, tf.a * 0.05 * 1.25, k) * (1.0 - 0.2 * arc);
+	float size = mix(s0, tf.a * 0.05 * 1.25, k) * (1.0 - 0.7 * arc);
 
 	float im = uM.z;
 	if (im > 0.0) {

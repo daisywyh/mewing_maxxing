@@ -130,11 +130,13 @@ affine=True)` for the PS1 look, or any MAT. Everything under
 
 Implemented in `fighters.py`: obamify with solid ends. Each item starts as a
 solid 3D object (cutout puffed out like a pillow, Script SOP
-`fighter_obj.py`), breaks into GRID x GRID dots of its own pixels that swirl
-into an egg-shaped head, paired by colour (`tools/swirl_maps.py` ->
-`assets/catalogue/swirl/`, `assets/face/target*.png`), and the dots become a
-solid head: sculpted face mesh (`assets/face/{face,mog}.obj`, blended with
-grotesque) skinned with the face photo, plus a hair-coloured skull. Optional
+`fighter_obj.py`), dissolves into a fine cloud of GRID x GRID dots of its own
+pixels that reforms as the user's mewing head model (`tools/mewing_model.py`
+-> `assets/face/mewing.obj`; dots spread over its surface and paired by
+shading, `tools/swirl_maps.py` -> `assets/catalogue/swirl/`,
+`assets/face/target*.png`), and the dots become that head as a solid mesh in
+skin tinted by the item's colour, blended towards `mewing_mog.obj` with
+grotesque. Optional
 channels in `director/fighters`: `a_item a_morph a_grot a_implode` (and b_).
 Without them it follows `director/state` (a_item, a_mog, a_wins, a_vis,
 implode phase).
