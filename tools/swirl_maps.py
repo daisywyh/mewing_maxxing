@@ -138,6 +138,10 @@ def head_tex(obj, tex, rng):
     img = cv2.imread(tex)
     h, w = img.shape[:2]
     col = img[((1 - uv[:, 1]) * (h - 1)).astype(int), (uv[:, 0] * (w - 1)).astype(int)]
+    # drop samples from unscanned / black atlas areas, so they never show as holes
+    lum = (col.astype(np.float32) * np.array([0.11, 0.59, 0.3], np.float32)).sum(-1)
+    ok = lum > max(18.0, 0.3 * np.median(lum))
+    pos, col = pos[ok], col[ok]
     w0 = int(round(HEAD_W / USPAN))
     u = np.arctan2(pos[:, 0], pos[:, 2]) / (2 * np.pi) + 0.5
     hh = (pos[:, 1] - v[:, 1].min()) / np.ptp(v[:, 1])
@@ -152,8 +156,33 @@ def head_tex(obj, tex, rng):
     base[b[o][last]] = col[o][last]
     hole[b[o][last]] = 0
     base, hole = base.reshape(HEAD_H, w0, 3), hole.reshape(HEAD_H, w0)
-    base = cv2.inpaint(base, hole, 3, cv2.INPAINT_TELEA)
+    base = fill_holes(base, hole, rng)
     return np.hstack([base, base[:, :HEAD_W - w0]])
+
+
+def fill_holes(img, hole, rng):
+    """Smooth inpaint plus surface grain copied from elsewhere on the piece,
+    so a big gap reads as more of the same material, not a flat patch."""
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    hole = cv2.dilate(hole, k)
+    smooth = cv2.inpaint(img, hole, 9, cv2.INPAINT_TELEA).astype(np.float32)
+    f = img.astype(np.float32)
+    detail = f - cv2.GaussianBlur(f, (0, 0), 6)
+    good = hole == 0
+    out = smooth.copy()
+    m = hole > 0
+    for _ in range(12):
+        if not m.any():
+            break
+        dy, dx = rng.integers(0, img.shape[0]), rng.integers(0, img.shape[1])
+        d = np.roll(detail, (dy, dx), (0, 1))
+        g = np.roll(good, (dy, dx), (0, 1))
+        take = m & g
+        out[take] += d[take]
+        m &= ~take
+    a = cv2.GaussianBlur((hole > 0).astype(np.float32), (0, 0), 2)[..., None]
+    out = f * (1 - a) + out * a
+    return np.clip(out, 0, 255).astype(np.uint8)
 
 
 def sample_head(img, cyl):

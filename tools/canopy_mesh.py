@@ -10,10 +10,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'assets', 'ring')
 
 H = 2.6            # truss half size (inside the ropes at 3.0)
-Y0, Y1 = 5.1, 5.5  # bottom / top chords
+Y0, Y1 = 7.9, 8.3  # above the frame of every face  # bottom / top chords
 W = 0.2            # half width of the box truss
 ROOF_HALF = 2.95
-ROOF_APEX = 6.9
+ROOF_APEX = 9.3
 AIM = (0.0, 2.4, 0.0)
 
 
