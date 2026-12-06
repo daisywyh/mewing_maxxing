@@ -60,6 +60,8 @@ HEAD_LIMIT = 1.8   # keeps the fighters off the screen seams at the cube corners
 # head the other one is still in view; circling sways around it.
 FIGHT_AXIS = math.radians(45.0)
 FIGHT_SWAY = math.radians(10.0)
+LUNGE_SNAP = 0.3   # share of a lunge spent closing in; the hit lands here
+LUNGE_HOLD = 0.45
 
 EXEC_TEXT = '''import mogoff.director
 def onFrameStart(frame):
@@ -218,7 +220,8 @@ def _start_round(comp, st, a, b):
     st['psl'] = [_base_psl(st, a), _base_psl(st, b)]
     st['hit'] = [0.0, 0.0]
     st['lunge'] = None
-    st['next_lunge'] = 1.5
+    st['next_lunge'] = 0.8
+    st['combo'] = None
     st['ang'] = st['rng'].uniform(0, 2 * math.pi)
     st['spin'] = st['rng'].choice((-1.0, 1.0))
     _set_phase(st, 0)
@@ -310,57 +313,90 @@ def _clamp(v):
     return max(-HEAD_LIMIT, min(HEAD_LIMIT, v))
 
 
+def _lunge_curve(u):
+    """Snap in, hold on impact, pull back: 0..1 over the lunge."""
+    if u < LUNGE_SNAP:
+        return 1.0 - (1.0 - u / LUNGE_SNAP) ** 3
+    if u < LUNGE_HOLD:
+        return 1.0
+    return max(0.0, 1.0 - (u - LUNGE_HOLD) / (1.0 - LUNGE_HOLD)) ** 2
+
+
+def _land_hit(st, attacker):
+    rng = st['rng']
+    defender = 1 - attacker
+    st['hit'][attacker] = 1.0
+    st['psl'][defender] = max(0.5, st['psl'][defender] - rng.uniform(0.05, 0.25))
+    st['psl'][attacker] = min(8.0, st['psl'][attacker] + rng.uniform(0.05, 0.2))
+
+
 def _fight_motion(st, t, dt, dur_fight):
-    """Aggressive circling: varying orbit speed and radius, feints, lunges."""
+    """Aggressive circling: fast pressure, feints, snapping lunges, combos,
+    counters and head-on clashes."""
     rng = st['rng']
     pt = st['pt']
     # Intensity builds over the fight.
-    heat = 0.6 + 0.6 * min(1.0, pt / max(1.0, dur_fight))
-    speed = st['spin'] * heat * (0.9 + 0.6 * math.sin(t * 0.7) + 0.35 * math.sin(t * 2.3))
-    if rng.random() < dt * 0.25:
-        st['spin'] = -st['spin']   # change direction now and then
+    heat = 0.9 + 0.8 * min(1.0, pt / max(1.0, dur_fight))
+    speed = st['spin'] * heat * (1.3 + 0.8 * math.sin(t * 1.1) + 0.5 * math.sin(t * 3.1))
+    if rng.random() < dt * 0.6:
+        st['spin'] = -st['spin']   # cut back the other way
     st['ang'] += speed * dt
     ang = FIGHT_AXIS + FIGHT_SWAY * math.sin(st['ang'])
-    r = C.ORBIT_RADIUS * (1.0 + 0.18 * math.sin(t * 1.3) + 0.08 * math.sin(t * 3.7))
+    # Pressure: both step in and out together, fast.
+    r = C.ORBIT_RADIUS * (1.0 + 0.2 * math.sin(t * 2.2) + 0.1 * math.sin(t * 5.3))
 
-    # Lunges: one corner darts at the other and lands a hit at the peak.
+    # who: 0 / 1 attacks, 2 = both charge and clash in the middle.
     lunge = st['lunge']
     if lunge is None and pt >= st['next_lunge']:
-        lunge = st['lunge'] = {'who': rng.randrange(2), 't': 0.0,
-                               'len': rng.uniform(0.35, 0.6), 'hit': False}
+        q = st.get('combo')
+        who = q if q is not None else (2 if rng.random() < 0.15 else rng.randrange(2))
+        st['combo'] = None
+        lunge = st['lunge'] = {'who': who, 't': 0.0, 'len': rng.uniform(0.22, 0.4), 'hit': False}
     off = [0.0, 0.0]
-    shake = 0.0
+    recoil = [0.0, 0.0]
     if lunge is not None:
         lunge['t'] += dt
         u = lunge['t'] / lunge['len']
-        k = math.sin(math.pi * min(1.0, u)) ** 2
-        off[lunge['who']] = 0.75 * k     # attacker closes the gap
-        off[1 - lunge['who']] = -0.15 * k  # defender recoils
-        if u > 0.5 and not lunge['hit']:
+        k = _lunge_curve(min(1.0, u))
+        if lunge['who'] == 2:
+            off = [0.55 * k, 0.55 * k]
+        else:
+            w = lunge['who']
+            off[w] = 0.9 * k          # attacker closes the gap
+            off[1 - w] = -0.3 * k     # defender is knocked back
+            recoil[1 - w] = k
+        if u >= LUNGE_SNAP and not lunge['hit']:
             lunge['hit'] = True
-            st['hit'][lunge['who']] = 1.0
-            defender = 1 - lunge['who']
-            st['psl'][defender] = max(0.5, st['psl'][defender] - rng.uniform(0.05, 0.25))
-            st['psl'][lunge['who']] = min(8.0, st['psl'][lunge['who']] + rng.uniform(0.05, 0.2))
+            for w in ((0, 1) if lunge['who'] == 2 else (lunge['who'],)):
+                _land_hit(st, w)
         if u >= 1.0:
             st['lunge'] = None
-            st['next_lunge'] = pt + rng.uniform(0.6, 2.2) / heat
-    for i in (0, 1):
-        shake = max(shake, st['hit'][i])
+            roll = rng.random()
+            if lunge['who'] != 2 and roll < 0.4:
+                st['combo'] = lunge['who']                       # follow-up
+                st['next_lunge'] = pt + rng.uniform(0.08, 0.25)
+            elif lunge['who'] != 2 and roll < 0.65:
+                st['combo'] = 1 - lunge['who']                   # counter
+                st['next_lunge'] = pt + rng.uniform(0.12, 0.35)
+            else:
+                st['next_lunge'] = pt + rng.uniform(0.3, 1.2) / heat
+    shake = max(st['hit'])
 
     ca, sa = math.cos(ang), math.sin(ang)
     ra, rb = r * (1.0 - off[0]), r * (1.0 - off[1])
     ax, az = -ra * ca, -ra * sa
     bx, bz = rb * ca, rb * sa
     # Side-to-side weave perpendicular to the fight axis.
-    ax += -sa * 0.18 * math.sin(t * 4.1)
-    az += ca * 0.18 * math.sin(t * 4.1)
-    bx += -sa * 0.18 * math.sin(t * 3.6 + 1.3)
-    bz += ca * 0.18 * math.sin(t * 3.6 + 1.3)
-    ay = C.HEAD_Y + 0.14 * math.sin(t * 5.2) + 0.1 * off[0]
-    by = C.HEAD_Y + 0.14 * math.sin(t * 4.7 + 1.9) + 0.1 * off[1]
-    jit = 6.0 * math.sin(t * 9.0)
-    return (ax, ay, az, bx, by, bz, jit, -jit, shake)
+    wa = 0.26 * math.sin(t * 5.3) + 0.08 * math.sin(t * 11.0)
+    wb = 0.26 * math.sin(t * 4.7 + 1.3) + 0.08 * math.sin(t * 9.4 + 0.4)
+    ax, az = ax - sa * wa, az + ca * wa
+    bx, bz = bx - sa * wb, bz + ca * wb
+    ay = C.HEAD_Y + 0.18 * abs(math.sin(t * 6.0)) + 0.15 * off[0] - 0.1 * recoil[0]
+    by = C.HEAD_Y + 0.18 * abs(math.sin(t * 5.4 + 1.9)) + 0.15 * off[1] - 0.1 * recoil[1]
+    # Yaw: restless head jitter, plus a snap away when struck.
+    ja = 9.0 * math.sin(t * 11.0) + 25.0 * recoil[0]
+    jb = -9.0 * math.sin(t * 10.0 + 0.7) - 25.0 * recoil[1]
+    return (ax, ay, az, bx, by, bz, ja, jb, shake)
 
 
 def _corner_motion(st, t, blend=1.0, src=None):
