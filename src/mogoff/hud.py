@@ -298,9 +298,9 @@ void main() {{
 		over(h, placeRows(sTD2DInputs[4], p, vec2(cb, SUBTY), 0.0, PACKV));
 		// clock box
 		vec2 d = abs(p - CLOCKC);
-		if (d.x < 62.0 && d.y < 54.0) {{
-			vec3 box = d.x > 55.0 || d.y > 47.0 ? vec3(0.02, 0.01, 0.05)
-			         : (d.x > 50.0 || d.y > 42.0 ? vec3(0.85, 0.87, 0.95) : vec3(0.08, 0.05, 0.25));
+		if (d.x < 74.0 && d.y < 70.0) {{
+			vec3 box = d.x > 67.0 || d.y > 63.0 ? vec3(0.02, 0.01, 0.05)
+			         : (d.x > 62.0 || d.y > 58.0 ? vec3(0.85, 0.87, 0.95) : vec3(0.08, 0.05, 0.25));
 			over(h, vec4(box, 1.0));
 		}}
 		over(h, place(sTD2DInputs[9], p, CLOCKC, 1.0));
@@ -551,6 +551,22 @@ def _set_text(comp, name, text):
         _mem[name] = text
 
 
+def _fit_move(comp, name):
+    """Shrink the font so the callout fits its texture, and return the largest
+    slam scale that keeps it on screen (it sits 110 px off centre)."""
+    o = comp.op('txt_move')
+    w0, size = TEXTS['move'][0], TEXTS['move'][3]
+    try:
+        o.par.fontsizex = size
+        w = o.evalTextSize(name)[0]
+        if w > w0 - 60:
+            o.par.fontsizex = size * (w0 - 60) / w
+            w = w0 - 60
+    except Exception:  # noqa: BLE001
+        w = w0
+    return 2.0 * (640.0 - 110.0 - 24.0) / (w + 40.0)
+
+
 def _attack_name(comp, s, phase, t):
     """Shout a random looksmaxxing move each time a head lands a hit
     (rising edge of director a_hit / b_hit). Returns the uMove uniform."""
@@ -561,13 +577,14 @@ def _attack_name(comp, s, phase, t):
             name = random.choice([m for m in MOVES if m != last])
             _set_text(comp, 'move', name)
             _mem.update(move_text=name, move_t0=t, move_who=who,
-                        move_tilt=random.uniform(0.06, 0.14))
+                        move_tilt=random.uniform(0.06, 0.14),
+                        move_fit=_fit_move(comp, name))
         _mem['prev_' + key] = v
     lt = t - _mem.get('move_t0', -99.0)
     if lt > MOVE_LEN or phase not in (FIGHT, RESULT):
         return 0.0, 1.0, _mem.get('move_who', 1.0), 0.0
     alpha = 1.0 if lt < MOVE_LEN - 0.25 else max(0.0, (MOVE_LEN - lt) / 0.25)
-    scale = _slam(lt, 0.16, 2.0) * (1.0 + 0.04 * lt)
+    scale = min(_slam(lt, 0.16, 2.0) * (1.0 + 0.04 * lt), _mem.get('move_fit', 1.0))
     return alpha, scale, _mem['move_who'], _mem['move_tilt']
 
 
