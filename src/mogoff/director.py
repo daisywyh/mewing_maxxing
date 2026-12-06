@@ -40,7 +40,8 @@ FIGHT_STATE = (
     'winner',       # -1 undecided, 0 A won, 1 B won (set at the end of the fight)
     'a_item', 'b_item',  # roster ids of the items in corners A and B (-1 none)
     'a_wins', 'b_wins',  # consecutive wins of each corner's item (grotesqueness)
-    'a_psl', 'b_psl',    # PSL score 0..8 used as the health bar
+    'a_psl', 'b_psl',    # PSL score 0..8 (shown as a number beside the bar)
+    'a_hp', 'b_hp',      # health bar 0..1: full at the bell, each hit takes a chunk
     'a_mog', 'b_mog',    # mog / morph amount 0..1 (item -> mewing face)
     'a_vis', 'b_vis',    # 0..1 presence (challenger enters, loser vanishes)
     'a_hit', 'b_hit',    # 0..1 pulse when that corner lands a hit
@@ -60,6 +61,8 @@ HEAD_LIMIT = 1.8   # keeps the fighters off the screen seams at the cube corners
 # head the other one is still in view; circling sways around it.
 FIGHT_AXIS = math.radians(45.0)
 FIGHT_SWAY = math.radians(10.0)
+ORBIT_SPEED = 0.7   # circling rate (rad/s at full heat): a full lap every ~10 s
+HIT_DAMAGE = (0.08, 0.12)   # health-bar chunk per hit
 CORNER_SCALE = 1.9   # corner distance (x ORBIT_RADIUS): start far back so the clash reads
 FIGHT_SCALE = 1.2    # fight orbit (x ORBIT_RADIUS)
 CHARGE_LEN = 0.6     # seconds both heads charge out of their corners at FIGHT!
@@ -221,10 +224,11 @@ def _start_round(comp, st, a, b):
     st['round'] += 1
     st['winner'] = -1
     st['psl'] = [_base_psl(st, a), _base_psl(st, b)]
+    st['hp'] = [1.0, 1.0]
     st['hit'] = [0.0, 0.0]
     st['lunge'] = None
     st['next_lunge'] = CHARGE_LEN   # first hit lands right after the charge
-    st['ang'] = st['rng'].uniform(0, 2 * math.pi)
+    st['ang'] = 0.0   # start on the diagonal so the charge runs straight
     st['spin'] = st['rng'].choice((-1.0, 1.0))
     _set_phase(st, 0)
 
@@ -271,7 +275,8 @@ def _advance(comp, st, dur):
     if pid == 0:
         _set_phase(st, 1)
     elif pid == 1:
-        w = rng.randrange(2)
+        hp = st['hp']
+        w = rng.randrange(2) if abs(hp[0] - hp[1]) < 1e-6 else (0 if hp[0] > hp[1] else 1)
         st['winner'] = w
         champ, loser = st['items'][w], st['items'][1 - w]
         st['wins'][champ] += 1
@@ -322,9 +327,9 @@ def _stance(t, ph, amp=1.0):
             amp * 0.06 * math.sin(2.0 * a + 0.5))
 
 
-def _stance_offset(x, z, y, stance, toward):
-    """Apply a stance to a head at (x, y, z) facing `toward` (+1 = along FIGHT_AXIS)."""
-    ca, sa = math.cos(FIGHT_AXIS), math.sin(FIGHT_AXIS)
+def _stance_offset(x, z, y, stance, toward, axis=FIGHT_AXIS):
+    """Apply a stance to a head at (x, y, z) facing `toward` (+1 = along axis)."""
+    ca, sa = math.cos(axis), math.sin(axis)
     dy, side, fwd = stance
     return (x - sa * side + ca * fwd * toward, y + dy, z + ca * side + sa * fwd * toward)
 
@@ -336,6 +341,7 @@ def _land_hit(st, attacker):
     st['hit'][attacker] = 1.0
     st['psl'][defender] = max(0.5, st['psl'][defender] - rng.uniform(0.05, 0.25))
     st['psl'][attacker] = min(8.0, st['psl'][attacker] + rng.uniform(0.05, 0.2))
+    st['hp'][defender] = max(0.1, st['hp'][defender] - rng.uniform(*HIT_DAMAGE))
 
 
 def _fight_motion(st, t, dt, dur_fight):
@@ -344,11 +350,13 @@ def _fight_motion(st, t, dt, dur_fight):
     pt = st['pt']
     # Intensity builds over the fight.
     heat = 0.6 + 0.6 * min(1.0, pt / max(1.0, dur_fight))
-    speed = st['spin'] * heat * (0.9 + 0.6 * math.sin(t * 0.7) + 0.35 * math.sin(t * 2.3))
-    if rng.random() < dt * 0.25:
+    speed = ORBIT_SPEED * st['spin'] * heat * (0.9 + 0.5 * math.sin(t * 0.7) + 0.3 * math.sin(t * 2.3))
+    if rng.random() < dt * 0.06:
         st['spin'] = -st['spin']   # change direction now and then
     st['ang'] += speed * dt
-    ang = FIGHT_AXIS + FIGHT_SWAY * math.sin(st['ang'])
+    # Full laps, so the heads swap which one is nearer each side camera; the
+    # orbit lingers on the diagonals and passes quickly where they line up.
+    ang = FIGHT_AXIS + st['ang'] - 0.175 * math.sin(4.0 * st['ang'])
     r = C.ORBIT_RADIUS * FIGHT_SCALE * (1.0 + 0.08 * math.sin(2.0 * math.pi * STANCE_HZ * 0.5 * t))
 
     # Lunges: one corner darts at the other and lands a hit at the peak.
@@ -376,8 +384,8 @@ def _fight_motion(st, t, dt, dur_fight):
     ax, az = -ra * ca, -ra * sa
     bx, bz = rb * ca, rb * sa
     # Constant fighting-stance bounce and sway.
-    ax, ay, az = _stance_offset(ax, az, C.HEAD_Y, _stance(t, 0.0), 1.0)
-    bx, by, bz = _stance_offset(bx, bz, C.HEAD_Y, _stance(t, 1.9), -1.0)
+    ax, ay, az = _stance_offset(ax, az, C.HEAD_Y, _stance(t, 0.0), 1.0, ang)
+    bx, by, bz = _stance_offset(bx, bz, C.HEAD_Y, _stance(t, 1.9), -1.0, ang)
     ay += 0.1 * off[0]
     by += 0.1 * off[1]
     jit = 6.0 * math.sin(t * 9.0)
@@ -486,6 +494,7 @@ def update(comp):
         champ_psl = min(8.0, max(st['psl'][w], 5.5 + 0.4 * st['wins'][st['items'][w]]))
         st['psl'][w] += (champ_psl - st['psl'][w]) * k
         st['psl'][1 - w] *= (1.0 - 0.05 * k)
+        st['hp'][1 - w] = max(0.0, st['hp'][1 - w] - dt * 0.5)
         st['last_winner'] = w
     elif pid == 3:
         w = st['winner']
@@ -524,6 +533,7 @@ def update(comp):
         'a_item': items[0], 'b_item': items[1],
         'a_wins': st['wins'][items[0]], 'b_wins': st['wins'][items[1]],
         'a_psl': st['psl'][0], 'b_psl': st['psl'][1],
+        'a_hp': st['hp'][0], 'b_hp': st['hp'][1],
         'a_mog': mog[0], 'b_mog': mog[1], 'a_vis': vis[0], 'b_vis': vis[1],
         'a_hit': st['hit'][0], 'b_hit': st['hit'][1], 'remaining': remaining,
     }

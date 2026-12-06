@@ -106,7 +106,8 @@ and the roster resets. Timings, roster size, Skip and Restart are on the
 | `winner` | -1 undecided, 0 corner A won, 1 corner B won |
 | `a_item` / `b_item` | roster id of the item in each corner |
 | `a_wins` / `b_wins` | consecutive wins (make the champion more grotesque) |
-| `a_psl` / `b_psl` | PSL score 0..8 for the health bars |
+| `a_psl` / `b_psl` | PSL score 0..8, shown as a number by each bar |
+| `a_hp` / `b_hp` | health bar 0..1: full at the bell, each hit takes 8-12%, the loser drains to 0 at the KO; the fuller bar wins |
 | `a_mog` / `b_mog` | morph amount 0..1, item -> mewing face |
 | `a_vis` / `b_vis` | presence 0..1: challenger fades in, loser fades out |
 | `a_hit` / `b_hit` | 0..1 pulse when that corner lands a hit |
