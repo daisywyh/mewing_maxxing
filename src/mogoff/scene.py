@@ -55,6 +55,27 @@ def seat_rows():
     return rows
 
 
+def pit_rows():
+    """Ringside pit seats: (tx, ty, tz, ry), a sunken trench of spectators just
+    outside the apron on all four sides, below the canvas, facing the ring. Each
+    cube face sees the far and side arcs filling the band under the ring."""
+    rows = []
+    n = int(C.PIT_LENGTH / C.PIT_SPACING)
+    for side in range(4):
+        ang = side * 90.0
+        ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        for r in range(C.PIT_ROWS):
+            dist = C.PIT_START + r * C.PIT_STEP_DEPTH
+            top = C.PIT_TOP + r * C.PIT_STEP_RISE
+            for k in range(n):
+                along = (k - (n - 1) / 2.0) * C.PIT_SPACING
+                x = along * ca + dist * sa
+                z = -along * sa + dist * ca
+                ry = math.degrees(math.atan2(-x, -z))  # face +Z toward centre
+                rows.append((x, top, z, ry, side + 1, r))
+    return rows
+
+
 def build(root):
     s = create(root, 'baseCOMP', 'scene', 0, 200, clear=True)
     mats = create(s, 'baseCOMP', 'mats', 800, 0, clear=True)
@@ -234,6 +255,6 @@ def build(root):
     t = create(s, 'tableDAT', 'seats', 600, -300)
     t.clear()
     t.appendRow(['tx', 'ty', 'tz', 'ry', 'side', 'row'])
-    for row in seat_rows():
+    for row in seat_rows() + pit_rows():
         t.appendRow(['{:.3f}'.format(v) if isinstance(v, float) else v for v in row])
     return s

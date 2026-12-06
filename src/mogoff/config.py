@@ -42,6 +42,19 @@ BLEACHER_LENGTH = 16.0
 SEAT_SPACING = 1.1
 SKY_RADIUS = 80.0
 
+# Ringside "pit": museum-item spectators packed in a sunken trench right outside
+# the ring apron, below the canvas, so every cube face sees a crowd watching
+# from under the ring. They fill the dark band beneath the ring that used to
+# read as a black bar. Front (lower) rows sit deepest; back rows step up a
+# little and peek over them.
+PIT_START = APRON_HALF + 0.45     # distance from centre to the first pit row
+PIT_ROWS = 3
+PIT_STEP_DEPTH = 0.75             # metres between pit rows, outward
+PIT_TOP = -1.15                   # seat top of the first (deepest) pit row
+PIT_STEP_RISE = 0.33             # each row back sits this much higher
+PIT_LENGTH = 9.5                  # pit span per side (overlaps at the corners)
+PIT_SPACING = 0.75                # metres between spectators along a row
+
 # Cube side -> camera. Each LED face is a window onto one side of the ring:
 # a fixed, level camera looks straight in along the face normal, and the
 # window is the 2*RING_HALF square on the rope plane, so the corner posts sit
