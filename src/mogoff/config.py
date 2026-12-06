@@ -70,6 +70,7 @@ CUBE_DEPTH = 0.06              # keep geometry this far in front of the glass (r
 # Palette (linear-ish 0..1)
 COL_CANVAS = (0.13, 0.30, 0.85)
 COL_APRON = (0.80, 0.06, 0.10)
+APRON_SKIRT_DROP = 1.4           # how far the black curtain skirt hangs below the apron
 COL_POST = (0.40, 0.42, 0.48)   # steel
 COL_ROPES = ((0.10, 0.25, 0.95), (0.95, 0.95, 0.95), (0.92, 0.08, 0.12))
 COL_PAD_RED = (0.90, 0.08, 0.10)

@@ -30,6 +30,8 @@ from .util import create, geo, flag_out, setp, Expr, text_dat, asset, read_text
 DEMO_PERIOD = 16.0
 OBJ_UNTIL = 0.04        # morph below which the item is the solid object
 HEAD_AT = 0.92          # morph from which the head is solid
+OBJECT_HOLD = 0.30      # keep the item a solid object until the morph passes
+                        # this, then run the voxel dissolve over the rest
 SIZE = C.FIGHTER_HEIGHT              # overall fighter size (grows up from its base)
 VOXEL_STRIDE = 4        # one voxel per 4x4 dots (1600 voxels)
 VOXEL = 0.04            # voxel grid pitch in head space
@@ -196,13 +198,17 @@ def update(comp):
             comp.op('col_' + who).par.file = asset(MUSEUM + 'swirl/' + r['id'] + '_col.png')
             comp.op('headtex_' + who).par.file = asset(MUSEUM + 'head/' + r['id'] + '.jpg')
             current[who] = idx
+        # Hold the solid object longer, then remap the remaining morph so the
+        # voxel dissolve starts at the object's surface and still lands on the
+        # face (no pop-in).
+        morph_eff = 0.0 if morph <= OBJECT_HOLD else (morph - OBJECT_HOLD) / (1.0 - OBJECT_HOLD)
         dp = comp.op('dots_' + who)
-        dp.par.vec0valuex, dp.par.vec0valuey = morph, grot
+        dp.par.vec0valuex, dp.par.vec0valuey = morph_eff, grot
         dp.par.vec0valuez, dp.par.vec0valuew = implode, t
         W = who.upper()
         im = implode * implode
-        obj = morph < OBJ_UNTIL
-        head = morph >= HEAD_AT
+        obj = morph_eff < OBJ_UNTIL
+        head = morph_eff >= HEAD_AT
         card = float(comp.fetch('card', 0.9))
         comp.op('obj' + W).par.scale = SIZE * vis * card if obj else 0.0
         comp.op('dots' + W).par.scale = SIZE * vis if not (obj or head) else 0.0
