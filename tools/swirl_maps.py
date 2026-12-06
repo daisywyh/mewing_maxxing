@@ -25,6 +25,7 @@ colours redraw the head and land as the solid head's material.
 import csv
 import json
 import os
+import sys
 
 import cv2
 import numpy as np
@@ -221,7 +222,10 @@ def main():
     os.makedirs(head_dir, exist_ok=True)
     with open(os.path.join(ROOT, MUSEUM, 'index.csv')) as f:
         rows = list(csv.DictReader(f))
+    only = set(sys.argv[1:])  # optional ids; default all
     for r in rows:
+        if only and r['id'] not in only:
+            continue
         pos, col, pitch = sample_item(os.path.join(ROOT, MUSEUM, r['obj']),
                                       os.path.join(ROOT, MUSEUM, r['tex']), rng)
         ht = head_tex(os.path.join(ROOT, MUSEUM, r['obj']),

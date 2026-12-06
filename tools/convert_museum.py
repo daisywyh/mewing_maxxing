@@ -1,4 +1,5 @@
-"""Convert the twelve museum GLBs to textured TouchDesigner OBJ assets."""
+"""Convert the museum GLBs (user uploads, plus British Museum Sketchfab models
+fetched by british_museum/sketchfab_library.py with stem <uid>/scene) to textured TouchDesigner OBJ assets."""
 
 import argparse
 import csv
@@ -26,6 +27,27 @@ SHORT_NAMES = {
     'xiuhcoatl': ('Xiuhcoatl', 'Fire Serpent'),
     'horus_falcon': ('Horus Falcon', ''),
     'hoa_hakananaia': ("Hoa Hakananai'a", ''),
+    'rosetta_stone': ('Rosetta Stone', ''),
+    'younger_memnon': ('Ramesses II', 'Younger Memnon'),
+    'antinous': ('Antinous', ''),
+    'amenhotep': ('Amenhotep III', 'Seated Statue'),
+    'jericho_skull': ('Jericho Skull', ''),
+    'sekhmet': ('Sekhmet', ''),
+    'perikles': ('Perikles', 'Bust'),
+    'marcus_aurelius': ('Marcus Aurelius', ''),
+    'alexander': ('Alexander', ''),
+    'buddha': ('Buddha', 'Preaching'),
+    'gladiator_helmet': ('Gladiator Helmet', ''),
+    'scarab': ('Scarab', 'Monumental Diorite'),
+    'idrimi': ('Idrimi', 'King of Alalakh'),
+    'nandi_bull': ('Nandi Bull', 'Granite Figure'),
+    'septimius_severus': ('Septimius Severus', ''),
+    'taweret': ('Taweret', 'Breccia Statue'),
+    'asclepius': ('Asclepius', ''),
+    'ram_of_amun': ('Ram of Amun', ''),
+    'pharaoh_head': ('Pharaoh', '19th Dynasty Head'),
+    'lewis_bishop': ('Lewis Bishop', 'Lewis Chessmen'),
+    'nereid_lion': ('Nereid Lion', 'Nereid Monument'),
 }
 SOURCES = {
     'jennings_dog': ('the_jennings_dog', 'The Jennings Dog'),
@@ -37,8 +59,31 @@ SOURCES = {
     'xiuhcoatl': ('stone_figure_of_xiuhcoatl_fire_serpent', 'Stone Figure of Xiuhcoatl, Fire Serpent'),
     'horus_falcon': ('horus_falcon', 'Horus Falcon'),
     'hoa_hakananaia': ('hoa_hakananaia', "Hoa Hakananai'a"),
+    'rosetta_stone': ('1e03509704a3490e99a173e53b93e282/scene', 'The Rosetta Stone'),
+    'younger_memnon': ('42cc89bb3fd840d7b0356bd536379a92/scene', "Statue of Ramesses II, the 'Younger Memnon'"),
+    'antinous': ('62886082c3b144d18ca516b396cf29f5/scene', 'Antinous'),
+    'amenhotep': ('53bbed1b8c034cb5ba4f719b5a98e771/scene', 'Seated statue of Amenhotep III'),
+    'jericho_skull': ('bdcf4843e0964da2931aa7ab1fc1b99d/scene', 'The Jericho Skull'),
+    'sekhmet': ('ec3713c4fc63498d933e6403b0180109/scene', 'Sekhmet'),
+    'perikles': ('36ab82f3407e4c31a1373182e6b077ca/scene', 'Bust of Perikles'),
+    'marcus_aurelius': ('36fd581851294110a7eda08ec2a20748/scene', 'Marcus Aurelius'),
+    'alexander': ('39505bba2c5247eb943b5cde253bf495/scene', 'Alexander'),
+    'buddha': ('478175eaaebf413ebf9631783d229b8b/scene', 'Buddha Preaching'),
+    'gladiator_helmet': ('71ad17cd1a874c26b84d2ab502628811/scene', 'Gladiator helmet'),
+    'scarab': ('d9490735e1124c2e8ef18f32163fdbf5/scene', 'Monumental diorite scarab beetle'),
+    'idrimi': ('cc454db8aafc4640926db2948a93176d/scene', 'Statue of Idrimi, king of Alalakh'),
+    'nandi_bull': ('d36e6cbac4d04030a62362f23623fd85/scene', 'Granite figure of a Nandi bull'),
+    'septimius_severus': ('dac0123f25ab47228321b8abe4129ab1/scene', 'Septimius Severus'),
+    'taweret': ('8a74dbb15f5d452e98c6c746983c46f0/scene', 'Breccia statue of Taweret'),
+    'asclepius': ('8c7150eddf4a48acab80dcd2fc309193/scene', 'Statue of Asclepius'),
+    'ram_of_amun': ('35d49b6d599045d6ba1dd41999b0012e/scene', 'Statue of the ram of Amun'),
+    'pharaoh_head': ('245cec225bc140879671735c9d12f095/scene', 'Head of a 19th Dynasty Pharoah'),
+    'lewis_bishop': ('6ae2fda4faab4929b92816edd5778e4f/scene', 'A bishop from the Lewis chessmen'),
+    'nereid_lion': ('bb41d9410d134d82b11f6366990adc48/scene', 'Nereid monument lion'),
 }
 ROTATIONS = {
+    'rosetta_stone': (0, 90, 0),
+    'antinous': (0, -60, 0),
     'jennings_dog': (0, -13, 0),
     'roy_priest': (0, 113, 0),
     'lewis_queen': (0, -86, 0),
@@ -169,9 +214,11 @@ def write_index(output):
                              *SHORT_NAMES.get(item, (name, ''))))
 
 
-def convert(source, output):
+def convert(source, output, only=None):
     inputs = {}
     for item, (stem, _) in SOURCES.items():
+        if only and item not in only:
+            continue
         path, = source.rglob(stem + '.glb')
         inputs[item] = path
     output.mkdir(parents=True, exist_ok=True)
@@ -190,5 +237,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, help='directory containing the original GLBs (searched recursively)')
     parser.add_argument('--output', type=Path, default=ASSETS)
+    parser.add_argument('--only', nargs='+', help='convert just these ids (the index lists all)')
     args = parser.parse_args()
-    convert(args.source, args.output)
+    convert(args.source, args.output, args.only)
