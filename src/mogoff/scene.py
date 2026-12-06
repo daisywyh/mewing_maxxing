@@ -337,6 +337,21 @@ def build(root):
         specs.append((0, C.WALL_Y + top / 2.0, -dist,
                       C.WALL_STAND_LENGTH + 20.0, top, C.BLEACHER_STEP_DEPTH))
     _boxes(geo(s, 'wall_bleachers', 800, -150, material=m_bleach), specs)
+    # Stadium seats on every tier: one red chair per seat (pan + backrest),
+    # copied along the row and up the tiers, with gaps showing the steps.
+    m = 2 * int(C.WALL_STAND_LENGTH / C.SEAT_SPACING / 2) + 18
+    x0 = -(m - 1) / 2.0 * C.SEAT_SPACING
+    y0 = C.WALL_Y + C.BLEACHER_STEP_RISE
+    z0 = -(C.BLEACHER_START + 0.5 * C.BLEACHER_STEP_DEPTH)
+    g = geo(s, 'wall_seats', 800, -450, material=mat('seat', C.COL_SEAT))
+    chair = _boxes(g, [(x0, y0 + 0.2, z0 - 0.05, 0.8, 0.4, 0.4),
+                       (x0, y0 + 0.65, z0 - 0.3, 0.8, 0.5, 0.07)])
+    row = create(g, 'copySOP', 'row', 600, 0, ncy=m, tx=C.SEAT_SPACING)
+    wire(chair, row)
+    tiers = create(g, 'copySOP', 'tiers', 800, 0, ncy=C.WALL_ROWS,
+                   ty=C.BLEACHER_STEP_RISE, tz=-C.BLEACHER_STEP_DEPTH)
+    wire(row, tiers)
+    flag_out(tiers)
     g = geo(s, 'wall_floor', 800, 0, material=m_floor)
     flag_out(create(g, 'gridSOP', 'grid', 0, 0, orient='zx', sizex=120, sizey=120,
                     rows=12, cols=12, ty=C.WALL_Y))
