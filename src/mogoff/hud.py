@@ -296,13 +296,6 @@ void main() {{
 		over(h, place(sTD2DInputs[8], p, vec2(cb - ob, INFOY), 1.0));
 		over(h, placeRows(sTD2DInputs[3], p, vec2(ca, SUBTY), 0.0, PACKV));
 		over(h, placeRows(sTD2DInputs[4], p, vec2(cb, SUBTY), 0.0, PACKV));
-		// clock box
-		vec2 d = abs(p - CLOCKC);
-		if (d.x < 74.0 && d.y < 70.0) {{
-			vec3 box = d.x > 67.0 || d.y > 63.0 ? vec3(0.02, 0.01, 0.05)
-			         : (d.x > 62.0 || d.y > 58.0 ? vec3(0.85, 0.87, 0.95) : vec3(0.08, 0.05, 0.25));
-			over(h, vec4(box, 1.0));
-		}}
 		over(h, place(sTD2DInputs[9], p, CLOCKC, 1.0));
 		c = h * hud;
 	}}
