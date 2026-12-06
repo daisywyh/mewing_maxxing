@@ -30,19 +30,22 @@ void main()
 	vec3 p1 = mix(pf, pm, uM.y);
 	p1.z += 0.008 * uM.y * sin(uM.w * 9.0 + h * 40.0);
 
-	// sweep top to bottom (by target height) with a little per-dot jitter
-	float delay = 0.5 * clamp(0.5 - p1.y, 0.0, 1.0) + 0.05 * h;
-	float k = clamp((uM.x - 0.04 - delay) / 0.3, 0.0, 1.0);
+	// staggered flights (top of the face lands first), so at any moment some voxels
+	// are still on the object, some swirling and some already on the face
+	float delay = 0.35 * clamp(0.5 - p1.y, 0.0, 1.0) + 0.12 * h;
+	float k = clamp((uM.x - 0.04 - delay) / 0.38, 0.0, 1.0);
 	k = k * k * (3.0 - 2.0 * k);
 	vec3 p = mix(p0, p1, k);
-
-	// each dot flies its own arc: bulge sideways off its straight path and
-	// towards the camera; no shared spin, so the cloud never rounds into a ball
 	float arc = sin(k * 3.14159);
-	vec2 d = p1.xy - p0.xy;
-	vec2 perp = length(d) > 1e-4 ? normalize(vec2(-d.y, d.x)) : vec2(0.0);
-	p.xy += perp * arc * (0.04 + 0.12 * length(d)) * (h2 < 0.5 ? 1.0 : -0.6);
-	p.z += arc * (0.05 + 0.06 * h2);
+
+	// break apart: burst outward and up off the object, then condense
+	p.xz *= 1.0 + 0.9 * arc * (0.6 + 0.8 * h2);
+	p.y += arc * (0.08 + 0.18 * h3);
+	// swirl: each voxel orbits the vertical axis on its own radius and turns,
+	// unwinding to zero as it lands (radii follow the object -> face shape,
+	// so it reads as a vortex column, never a ball)
+	float th = 6.2832 * (1.0 - k) * (1.0 - k) * (h2 < 0.5 ? 1.0 : 0.75) * (k > 0.0 ? 1.0 : 0.0);
+	p.xz = mat2(cos(th), -sin(th), sin(th), cos(th)) * p.xz;
 
 	float size = mix(s0, tf.a * 0.05 * 1.25, k) * (1.0 - 0.7 * arc);
 
