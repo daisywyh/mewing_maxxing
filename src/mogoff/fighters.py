@@ -1,7 +1,7 @@
 """fighters plug-in: two museum pieces that become the mewing (mog) face.
 
 Each item starts as a solid textured museum piece (assets/museum/<id>.obj +
-.jpg), dissolves into a fine cloud of GRID x GRID dots coloured from its
+.jpg), dissolves into a cloud of chunky PS1 voxels (one per VOXEL_STRIDE^2 of GRID x GRID dots) coloured from its
 surface that reforms as the user's mewing head model (assets/face/mewing.obj;
 start points and pairing from tools/swirl_maps.py -> assets/museum/swirl/),
 which then turns solid wearing the item's own surface (assets/museum/head/<id>.jpg,
@@ -31,6 +31,8 @@ DEMO_PERIOD = 16.0
 OBJ_UNTIL = 0.04        # morph below which the item is the solid object
 HEAD_AT = 0.92          # morph from which the head is solid
 SIZE = C.FIGHTER_HEIGHT              # overall fighter size (grows up from its base)
+VOXEL_STRIDE = 4        # one voxel per 4x4 dots (1600 voxels)
+VOXEL = 0.04            # voxel grid pitch in head space
 MUSEUM = 'assets/museum/'
 FACE = 'assets/face/'
 
@@ -76,7 +78,8 @@ def build(comp, ctx):
                       format='rgba32float', outputresolution='custom',
                       resolutionw=grid, resolutionh=grid, vec0name='uM', vec1name='uS',
                       vec1valuex=17.0 * (i + 1), vec1valuey=sw['card'],
-                      vec1valuez=sw['target_pitch'])
+                      vec1valuez=sw['target_pitch'],
+                      vec2name='uV', vec2valuex=VOXEL_STRIDE, vec2valuey=VOXEL)
         for j, src in enumerate((mp, tgt[0], tgt[1])):
             dpos.inputConnectors[j].connect(src)
         dm = make_ps1_mat(comp, 'mat_dots_' + who, (1, 1, 1), x=200, y=y + 400)
