@@ -14,6 +14,12 @@ PAREXEC_TEXT = '''def onPulse(par):
 \t\tboot = me.parent(2).op('boot')
 \t\tif boot is not None:
 \t\t\trun("op(args[0]).module.build()", boot.path, delayFrames=1)
+
+def onValueChange(par, prev):
+\tif par.name == 'Wallwindow':
+\t\tw = me.parent().op('output/window_wall')
+\t\tif w is not None:
+\t\t\t(w.par.winopen if par.eval() else w.par.winclose).pulse()
 '''
 
 
@@ -30,6 +36,9 @@ def _custom_pars(root):
     page.appendToggle('Guides', label='Side Labels')[0].default = False
     page.appendToggle('Record', label='Record Sides To renders/')[0].default = False
     page.appendInt('Seed', label='Seed')[0].default = 0
+    p = page.appendInt('Wallmonitor', label='Wall Monitor')[0]
+    p.default, p.normMin, p.normMax, p.min, p.clampMin = 1, 0, 4, 0, True
+    page.appendToggle('Wallwindow', label='Open Wall Window')[0].default = False
     for p in root.customPars:
         p.val = p.default
 
@@ -86,7 +95,10 @@ def build(project_comp):
 
     pe = create(root, 'parameterexecuteDAT', 'rebuild_exec', 600, 400)
     pe.text = PAREXEC_TEXT
-    setp(pe, op=root.path, pars='Rebuild', onpulse=True, valuechange=False)
+    setp(pe, op=root.path, pars='Rebuild Wallwindow', onpulse=True, valuechange=True)
+    if root.par.Wallwindow.eval():
+        import td
+        td.run("op(args[0]).par.winopen.pulse()", root.path + '/output/window_wall', delayFrames=30)
 
     t = create(root, 'tableDAT', 'build_log', 600, 200)
     t.clear()

@@ -5,6 +5,8 @@ output/strip         the four sides left to right (5120x1280)
 output/window        Window COMP showing the strip (open it for the cube)
 output/rec           Movie File Out of the strip, driven by the Record parameter
 output/wall          entrance LED wall (8640x2448): the audience only, same crowd and clock
+output/window_wall   borderless full-screen window of the wall on the Wall Monitor
+                     display; opened by the Open Wall Window toggle
 """
 from . import config as C
 from .util import create, setp, Expr, wire
@@ -66,5 +68,10 @@ def build(root):
                 vec0name='uLook')
     setp(wp, vec0valuex=Expr(R + '.Colorlevels'), vec0valuey=Expr(R + '.Dither'))
     wire(wr, wp)
-    wire(wp, create(out, 'nullTOP', 'wall', 320, -800))
+    wall = create(out, 'nullTOP', 'wall', 320, -800)
+    wire(wp, wall)
+    ww = create(out, 'windowCOMP', 'window_wall', 480, -800,
+                winop=wall.path, title='Mog Off entrance wall', location='specifymonitor',
+                size='fill', borders=False, dpiscaling='native', closeescape=False)
+    setp(ww, monitor=Expr(R + '.Wallmonitor'))
     return out
