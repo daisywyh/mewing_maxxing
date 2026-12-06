@@ -24,7 +24,7 @@ POST_HALF = 0.15
 # Fighters (floating heads)
 # Fighters stand on the canvas. FIGHTER_HEIGHT is fighters.SIZE; HEAD_Y is the
 # fighter COMP ty (its unit model scales about a pivot at y = -0.48).
-FIGHTER_HEIGHT = 3.5
+FIGHTER_HEIGHT = 2.625
 FIGHTER_BASE = CANVAS_Y + 0.05
 HEAD_Y = FIGHTER_BASE + 0.48 + 0.02 * FIGHTER_HEIGHT
 HEAD_RADIUS = 0.45
