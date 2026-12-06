@@ -18,6 +18,8 @@ import random
 
 import td
 
+from . import config as C
+from .rig import face_transform
 from .util import create, setp, Expr, wire, log
 
 RES = 1280
@@ -37,6 +39,8 @@ MOVES = ('MEWING UPPERCUT!', 'CANTHAL TILT CRUSH!', 'JAWLINE JAB!', 'HUNTER EYES
          'FRAUDMAX FAKEOUT!', 'COPE CRUSHER!', 'BUCCAL FAT BLAST!', 'GUA SHA SLAP!',
          'THUMBPULL THRUST!', 'SKINCARE SUPLEX!', 'BROW RIDGE BASH!')
 MOVE_LEN = 1.1   # seconds an attack name stays up
+FIGHT_LEN = 0.45  # seconds FIGHT! is up before the fight starts
+SPARK_LEN = 0.3   # seconds a hit spark lasts
 
 # PSL tiers, low to high: (lower bound, label, rgb). Same cut-offs as
 # director.psl_tier.
@@ -189,6 +193,7 @@ uniform vec4 uAnim2;  // center scale, sub alpha, hud alpha, flash
 uniform vec4 uMisc;   // A on left (1/0), winner (0/1/2), shake x, shake y
 uniform vec4 uTier;   // A tier rgb.. packed: A tier index, B tier index, result t, low pulse
 uniform vec4 uMove;   // attack name: alpha, scale, attacker is A (1/0), tilt (radians)
+uniform vec4 uSpark;  // hit spark: x, y (px), age 0..1, power (0 = none)
 out vec4 fragColor;
 const vec2 BL = vec2({bl0:.1f}, {bl1:.1f}), BR = vec2({br0:.1f}, {br1:.1f});
 const float BY0 = {by0:.1f}, BY1 = {by1:.1f}, NAMEY = {namey:.1f}, INFOY = {infoy:.1f};
@@ -309,6 +314,19 @@ void main() {{
 		tt.rgb += g * tt.a * 0.6;
 		over(c, tt * uAnim.y);
 	}}
+	if (uSpark.w > 0.001) {{
+		// pixel-art impact star at the projected hit point
+		vec2 d = floor(p / 4.0) * 4.0 - uSpark.xy;
+		float r = length(d), a = atan(d.y, d.x), age = uSpark.z;
+		float R = mix(110.0, 300.0, sqrt(age)) * uSpark.w;
+		float rays = pow(abs(cos(a * 4.0 + 0.4)), 16.0) + 0.6 * pow(abs(cos(a * 6.0 + 1.3)), 24.0);
+		float star = smoothstep(R, R * 0.6, r / (0.3 + 0.7 * rays));
+		float ring = smoothstep(10.0, 0.0, abs(r - R * 1.15)) * (1.0 - age);
+		float core = smoothstep(R * 0.4, R * 0.1, r);
+		float al = clamp(star + ring, 0.0, 1.0) * (1.0 - age * age);
+		vec3 col = mix(vec3(1.0, 0.45, 0.05), vec3(1.0, 1.0, 0.8), max(core, ring));
+		over(c, vec4(col, 1.0) * al);
+	}}
 	if (uAnim2.w > 0.001) {{
 		float r = length(p - vec2(640.0)) / 640.0;
 		over(c, vec4(1.0, 1.0, 0.92, 1.0) * uAnim2.w * smoothstep(1.0, 0.6, r));
@@ -404,7 +422,7 @@ def build(comp, ctx):
 
 
 def _set_uniform_names(g):
-    names = ('uBars', 'uAnim', 'uAnim2', 'uMisc', 'uTier', 'uMove')
+    names = ('uBars', 'uAnim', 'uAnim2', 'uMisc', 'uTier', 'uMove', 'uSpark')
     try:
         g.seq.vec.numBlocks = max(g.seq.vec.numBlocks, len(names))
     except Exception as e:  # noqa: BLE001
@@ -540,6 +558,56 @@ def _attack_name(comp, s, phase, t):
     return alpha, scale, _mem['move_who'], _mem['move_tilt']
 
 
+def _impact(comp, s, phase, t):
+    """On each landed hit (rising a_hit / b_hit) remember a world-space point
+    between the heads, nearer the defender. Returns (point, age 0..1) or None."""
+    f = comp.parent().op('director/fighters')
+    for att, key in ((0, 'a_hit'), (1, 'b_hit')):
+        v = s.get(key, 0.0)
+        if phase == FIGHT and v > 0.8 and _mem.get('imp_' + key, 0.0) <= 0.8 and f is not None:
+            pa = [f[c].eval() if f.chan(c) is not None else 0.0 for c in ('a_tx', 'a_tz')]
+            pb = [f[c].eval() if f.chan(c) is not None else 0.0 for c in ('b_tx', 'b_tz')]
+            src, dst = (pa, pb) if att == 0 else (pb, pa)
+            k = 0.62
+            _mem['imp_p'] = (src[0] + (dst[0] - src[0]) * k,
+                             C.CAM_Y + random.uniform(-0.25, 0.35),
+                             src[1] + (dst[1] - src[1]) * k)
+            _mem['imp_t0'] = t
+        _mem['imp_' + key] = v
+    age = (t - _mem.get('imp_t0', -99.0)) / SPARK_LEN
+    if age >= 1.0 or 'imp_p' not in _mem:
+        return None
+    return _mem['imp_p'], max(0.0, age)
+
+
+def _project(i, pt):
+    """World point -> (x, y) pixels on cube face i (0-based); None if behind."""
+    tx, ty, tz, yaw, fov, _ = face_transform(i)
+    a = math.radians(yaw)
+    rx, ry, rz = pt[0] - tx, pt[1] - ty, pt[2] - tz
+    depth = -(rx * math.sin(a) + rz * math.cos(a))
+    if depth < 0.1:
+        return None
+    side = rx * math.cos(a) - rz * math.sin(a)
+    h = math.tan(math.radians(fov) / 2.0) * depth
+    return (0.5 + 0.5 * side / h) * RES, (0.5 + 0.5 * ry / h) * RES
+
+
+def _shake_cameras(comp, sx, sy):
+    """Screen shake for the 3D scene: nudge each cube camera by the HUD's offset."""
+    rig = comp.parent().op('rig')
+    if rig is None:
+        return
+    for i in range(4):
+        cam = rig.op('cam{}'.format(i + 1))
+        if cam is None:
+            continue
+        yaw, fov = face_transform(i)[3], face_transform(i)[4]
+        deg = fov / RES
+        cam.par.ry = yaw + sx * deg
+        cam.par.rx = -sy * deg
+
+
 def update(comp):
     s = read_state(comp)
     t = td.absTime.seconds
@@ -580,24 +648,24 @@ def update(comp):
     lname = s['name_b'] if winner == 1 else s['name_a']
     intro_len = s.get('phase_len') or DEMO_DUR[INTRO]
     if phase == INTRO:
-        title_a = 1.0 if pt < intro_len - 1.0 else max(0.0, 1.0 - (pt - (intro_len - 1.0)) * 6)
+        title_a = 1.0 if pt < intro_len - FIGHT_LEN else max(0.0, 1.0 - (pt - (intro_len - FIGHT_LEN)) * 12)
         title_s = _slam(pt)
         shake = max(0.0, 1.0 - pt / 0.5) * 14
-        if pt < intro_len - 1.0:
+        if pt < intro_len - FIGHT_LEN:
             sub_a = min(1.0, max(0.0, (pt - 0.4) * 4))
             _set_text(comp, 'sub', 'ROUND {}   {} VS {}'.format(
                 int(s['round']), s['name_a'].upper(), s['name_b'].upper()))
         else:
-            ft = pt - (intro_len - 1.0)
+            ft = pt - (intro_len - FIGHT_LEN)
             _set_text(comp, 'center', 'FIGHT!')
-            center_a, center_s = 1.0, _slam(ft, 0.22, 2.2)
+            center_a, center_s = 1.0, _slam(ft, 0.12, 2.6)
             shake = max(shake, max(0.0, 1.0 - ft / 0.4) * 10)
         hud_a = min(1.0, pt / 1.0)
     elif phase == FIGHT:
         hud_a = 1.0
-        if pt < 0.6:
+        if pt < 0.2:   # FIGHT! punches out past the camera
             _set_text(comp, 'center', 'FIGHT!')
-            center_a, center_s = max(0.0, 1.0 - pt / 0.6), 1.0 + pt * 0.6
+            center_a, center_s = max(0.0, 1.0 - pt / 0.2), 1.0 + pt * 5.0
     elif phase == RESULT:
         hud_a = 1.0
         _set_text(comp, 'center', 'MOGGED!')
@@ -628,6 +696,12 @@ def update(comp):
         sub_a = 1.0
         _set_text(comp, 'sub', 'NEXT CHALLENGER FOR {}'.format(wname.upper()))
 
+    imp = _impact(comp, s, phase, t)
+    if imp is not None:
+        age = imp[1]
+        shake = max(shake, max(0.0, 1.0 - age * SPARK_LEN / 0.25) * 18)
+        flash = max(flash, max(0.0, 0.3 - age * SPARK_LEN * 4.0))
+
     rnd = random.Random(int(t * 60))
     sx, sy = (rnd.random() - 0.5) * shake, (rnd.random() - 0.5) * shake
     low = 1.0 if phase == FIGHT else 0.0
@@ -641,3 +715,6 @@ def update(comp):
         _set_vec(g, 3, (1.0 if FACE_A_LEFT[k - 1] else 0.0, winner if phase in (RESULT, COUNTDOWN) else 0, sx, sy))
         _set_vec(g, 4, (tier_of(s['a_psl']), tier_of(s['b_psl']), pt, low))
         _set_vec(g, 5, (move_a, move_s, move_who, move_tilt))
+        xy = _project(k - 1, imp[0]) if imp is not None else None
+        _set_vec(g, 6, (xy[0], xy[1], imp[1], 1.0) if xy else (0.0, 0.0, 0.0, 0.0))
+    _shake_cameras(comp, sx, sy)

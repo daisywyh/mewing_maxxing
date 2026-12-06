@@ -62,6 +62,8 @@ FIGHT_AXIS = math.radians(45.0)
 FIGHT_SWAY = math.radians(10.0)
 LUNGE_SNAP = 0.3   # share of a lunge spent closing in; the hit lands here
 LUNGE_HOLD = 0.45
+HITSTOP = 0.1      # seconds the fight freezes on impact (~6 frames)
+STANCE_HZ = 1.9    # Tekken-style idle bounce: weight shifts side to side
 
 EXEC_TEXT = '''import mogoff.director
 def onFrameStart(frame):
@@ -322,8 +324,23 @@ def _lunge_curve(u):
     return max(0.0, 1.0 - (u - LUNGE_HOLD) / (1.0 - LUNGE_HOLD)) ** 2
 
 
+def _stance(t, ph, amp=1.0):
+    """Fighting-stance bounce: (rise, sideways sway, forward rock)."""
+    a = 2.0 * math.pi * STANCE_HZ * t + ph
+    return (amp * 0.11 * abs(math.sin(a)), amp * 0.16 * math.sin(a),
+            amp * 0.06 * math.sin(2.0 * a + 0.5))
+
+
+def _stance_offset(x, z, y, stance, toward):
+    """Apply a stance to a head at (x, y, z) facing `toward` (+1 = along FIGHT_AXIS)."""
+    ca, sa = math.cos(FIGHT_AXIS), math.sin(FIGHT_AXIS)
+    dy, side, fwd = stance
+    return (x - sa * side + ca * fwd * toward, y + dy, z + ca * side + sa * fwd * toward)
+
+
 def _land_hit(st, attacker):
     rng = st['rng']
+    st['freeze'] = HITSTOP
     defender = 1 - attacker
     st['hit'][attacker] = 1.0
     st['psl'][defender] = max(0.5, st['psl'][defender] - rng.uniform(0.05, 0.25))
@@ -342,8 +359,8 @@ def _fight_motion(st, t, dt, dur_fight):
         st['spin'] = -st['spin']   # cut back the other way
     st['ang'] += speed * dt
     ang = FIGHT_AXIS + FIGHT_SWAY * math.sin(st['ang'])
-    # Pressure: both step in and out together, fast.
-    r = C.ORBIT_RADIUS * (1.0 + 0.2 * math.sin(t * 2.2) + 0.1 * math.sin(t * 5.3))
+    # Pressure: both step in and out together on the stance rhythm.
+    r = C.ORBIT_RADIUS * (1.0 + 0.08 * math.sin(2.0 * math.pi * STANCE_HZ * 0.5 * t))
 
     # who: 0 / 1 attacks, 2 = both charge and clash in the middle.
     lunge = st['lunge']
@@ -386,13 +403,11 @@ def _fight_motion(st, t, dt, dur_fight):
     ra, rb = r * (1.0 - off[0]), r * (1.0 - off[1])
     ax, az = -ra * ca, -ra * sa
     bx, bz = rb * ca, rb * sa
-    # Side-to-side weave perpendicular to the fight axis.
-    wa = 0.26 * math.sin(t * 5.3) + 0.08 * math.sin(t * 11.0)
-    wb = 0.26 * math.sin(t * 4.7 + 1.3) + 0.08 * math.sin(t * 9.4 + 0.4)
-    ax, az = ax - sa * wa, az + ca * wa
-    bx, bz = bx - sa * wb, bz + ca * wb
-    ay = C.HEAD_Y + 0.18 * abs(math.sin(t * 6.0)) + 0.15 * off[0] - 0.1 * recoil[0]
-    by = C.HEAD_Y + 0.18 * abs(math.sin(t * 5.4 + 1.9)) + 0.15 * off[1] - 0.1 * recoil[1]
+    # Constant fighting-stance bounce and sway (bigger as the fight heats up).
+    ax, ay, az = _stance_offset(ax, az, C.HEAD_Y, _stance(t, 0.0, heat), 1.0)
+    bx, by, bz = _stance_offset(bx, bz, C.HEAD_Y, _stance(t, 1.9, heat), -1.0)
+    ay += 0.15 * off[0] - 0.1 * recoil[0]
+    by += 0.15 * off[1] - 0.1 * recoil[1]
     # Yaw: restless head jitter, plus a snap away when struck.
     ja = 9.0 * math.sin(t * 11.0) + 25.0 * recoil[0]
     jb = -9.0 * math.sin(t * 10.0 + 0.7) - 25.0 * recoil[1]
@@ -402,8 +417,8 @@ def _fight_motion(st, t, dt, dur_fight):
 def _corner_motion(st, t, blend=1.0, src=None):
     ax, az = _corner_pose(0)
     bx, bz = _corner_pose(1)
-    ay = C.HEAD_Y + 0.08 * math.sin(t * 3.0)
-    by = C.HEAD_Y + 0.08 * math.sin(t * 3.0 + 1.5)
+    ax, ay, az = _stance_offset(ax, az, C.HEAD_Y, _stance(t, 0.0), 1.0)
+    bx, by, bz = _stance_offset(bx, bz, C.HEAD_Y, _stance(t, 1.9), -1.0)
     if src and blend < 1.0:
         e = blend * blend * (3 - 2 * blend)
         ax, ay, az = (src['a'][i] + (v - src['a'][i]) * e for i, v in enumerate((ax, ay, az)))
@@ -429,7 +444,7 @@ def _ko_motion(st, t, dur_ko):
     arc = math.sin(math.pi * min(1.0, u * 1.6))
     lose[1] = C.HEAD_Y + 0.6 * arc - (C.HEAD_Y - C.CANVAS_Y - C.HEAD_RADIUS) * max(0.0, u * 1.6 - 0.6)
     lose[1] = max(C.CANVAS_Y + C.HEAD_RADIUS, lose[1])
-    win[1] = C.HEAD_Y + 0.25 * abs(math.sin(t * 6.0))
+    win[1] = C.HEAD_Y + 0.25 * abs(math.sin(2.0 * math.pi * STANCE_HZ * t))
     shake = max(0.0, 1.0 - u * 3.0)
     spin = 720.0 * fly
     ry_off = (0.0, spin) if w == 0 else (spin, 0.0)
@@ -456,11 +471,15 @@ def update(comp):
     now = td.absTime.seconds
     dt = max(0.0, min(0.1, now - st['last'])) * _par(comp, 'Timescale', 1.0)
     st['last'] = now
+    if st.get('freeze', 0.0) > 0.0:
+        st['freeze'] -= dt   # hitstop: hold every output for a few frames
+        return
     dur = _durations(comp)
     st['pt'] += dt
+    st['mt'] = st.get('mt', 0.0) + dt
     _advance(comp, st, dur)
     pid = st['phase']
-    t = now
+    t = st['mt']   # motion clock; stands still during hitstop
     for i in (0, 1):
         st['hit'][i] = max(0.0, st['hit'][i] - dt * 4.0)
 
