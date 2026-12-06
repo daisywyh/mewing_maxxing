@@ -368,7 +368,7 @@ def _fight_motion(st, t, dt, dur_fight):
             _land_hit(st, lunge['who'])
         if u >= 1.0:
             st['lunge'] = None
-            st['next_lunge'] = pt + rng.uniform(2.0, 4.0) / heat
+            st['next_lunge'] = pt + rng.uniform(1.55, 3.1) / heat
     shake = max(st['hit'])
 
     ca, sa = math.cos(ang), math.sin(ang)
