@@ -32,6 +32,11 @@ MAX_ITEMS = 48
 EMPTY_SEATS = 0.12        # fraction of seats left empty
 CARD_SIZE = 0.95          # quad height/width in metres at scale 1
 SCALE_RANGE = (0.8, 1.1)
+HOP_HEIGHT = 0.35         # metres a seat jumps on a hit
+HOP_RISE = 0.14           # seconds from the hit to the top of the jump
+HOP_FALL = 0.4            # seconds back down
+HOP_SPREAD = 0.05         # seconds of take-off spread across the crowd
+WAVE_LAP = 9.0            # seconds per Mexican-wave lap
 CHANS = ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 's', 'cr', 'cg', 'cb')
 
 EXEC_TEXT = '''import mogoff.crowd
@@ -210,24 +215,52 @@ def _shake(st):
     return float(c[0]) if c is not None else 0.0
 
 
+def _hop(tau):
+    """One jump per seat, tau seconds after a hit: fast take-off, eased landing."""
+    rise = np.sin(0.5 * math.pi * np.clip(tau / HOP_RISE, 0.0, 1.0))
+    fall = 0.5 + 0.5 * np.cos(math.pi * np.clip((tau - HOP_RISE) / HOP_FALL, 0.0, 1.0))
+    return np.where(tau < 0.0, 0.0, np.where(tau < HOP_RISE, rise, fall))
+
+
+def _ease(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3.0 - 2.0 * x)
+
+
 def update(comp):
     """Per frame: compute every seat's transform, then cook the item CHOPs."""
     st = _state.get(comp.path)
     if st is None:
         return
     t = td.absTime.seconds
-    # Excitement follows hits fast and calms down slowly.
+    dt = max(0.0, min(0.1, t - st.get('t', t)))
+    st['t'] = t
+    # A hit is the frame the director's shake spikes; the crowd jumps on that frame.
     hit = _shake(st)
-    st['shake'] = max(hit, st['shake'] * 0.96)
+    if hit >= 0.99 > st.get('prev', 0.0) or hit > st.get('prev', 0.0) + 0.5:
+        st['hits'] = (st.get('hits', []) + [t])[-3:]
+    st['prev'] = hit
+    # Excitement (sway, brightness) eases in on a hit and calms down over ~0.5 s.
+    level = max(hit, st.get('level', 0.0) * math.exp(-dt / 0.3))
+    st['level'] = level
+    k = 1.0 - math.exp(-dt / (0.05 if level > st['shake'] else 0.25))
+    st['shake'] += (level - st['shake']) * k
     excite = st['shake']
-    # Mexican wave: a crest circling the arena every 9 s, active 2 of every 3 laps.
-    wave_ang = (t * math.tau / 9.0) % math.tau - math.pi
-    wave_on = 1.0 if (int(t / 9.0) % 3) != 2 else 0.0
+    # Mexican wave: a crest circling the arena every 9 s, on for 2 of every 3 laps,
+    # fading in and out at the ends so no seat pops.
+    cyc = t % (3 * WAVE_LAP)
+    wave_on = _ease(cyc / 1.5) * _ease((2 * WAVE_LAP - cyc) / 1.5)
+    wave_ang = (t * math.tau / WAVE_LAP) % math.tau - math.pi
+    hits = st.get('hits', [])
     for name, it in st['items'].items():
         b = it['base']
         ph = b[:, 5]
-        idle = 0.04 * np.abs(np.sin(t * it['speed'] + ph))
-        jump = excite * 0.35 * np.abs(np.sin(t * 9.0 + ph))
+        idle = 0.04 * np.sin(0.5 * (t * it['speed'] + ph)) ** 2
+        jump = np.zeros(len(b), dtype=np.float32)
+        lag = ph * (HOP_SPREAD / math.tau)
+        for h in hits:
+            jump = np.maximum(jump, _hop(t - h - lag))
+        jump *= HOP_HEIGHT * (0.8 + 0.4 * (b[:, 4] - SCALE_RANGE[0]) / (SCALE_RANGE[1] - SCALE_RANGE[0]))
         d = np.angle(np.exp(1j * (it['ang'] - wave_ang)))
         wave = wave_on * 0.45 * np.exp(-(d / 0.35) ** 2)
         out = np.empty((len(CHANS), len(b)), dtype=np.float32)
