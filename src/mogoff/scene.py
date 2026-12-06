@@ -98,8 +98,8 @@ def wall_seat_rows():
     rows = []
     n = int(C.WALL_STAND_LENGTH / C.SEAT_SPACING)
     for r in range(C.WALL_ROWS):
-        dist = C.BLEACHER_START + (r + 0.5) * C.BLEACHER_STEP_DEPTH
-        top = (r + 1) * C.BLEACHER_STEP_RISE
+        dist = C.WALL_STAND_START + (r + 0.5) * C.WALL_STEP_DEPTH
+        top = (r + 1) * C.WALL_STEP_RISE
         for k in range(n):
             x = (k - (n - 1) / 2.0) * C.SEAT_SPACING
             rows.append((x, C.WALL_Y + top, -dist, 0.0, 5, r))
@@ -330,16 +330,47 @@ def build(root):
 
     # Entrance wall world: one long straight stand under its own sky, far
     # below the arena so no cube camera can see it (rendered by rig/cam_wall).
-    specs = []
+    # Tiers: grey treads darkening row by row, a near-black riser (the dark
+    # gap) on each front face, and a steel railing along each tier's lip.
+    span, nseg = C.WALL_STAND_LENGTH + 20.0, 8      # 8 m segments: fog is per vertex
+    seg = span / nseg
+    risers, rails = [], []
     for r in range(C.WALL_ROWS):
-        dist = C.BLEACHER_START + (r + 0.5) * C.BLEACHER_STEP_DEPTH
-        top = (r + 1) * C.BLEACHER_STEP_RISE
-        # 8 m segments: fog is per vertex, so one long box would fog over
-        span, nseg = C.WALL_STAND_LENGTH + 20.0, 8
+        front = C.WALL_STAND_START + r * C.WALL_STEP_DEPTH
+        top = (r + 1) * C.WALL_STEP_RISE
+        fade = max(0.4, 1.4 - 2.0 * C.WALL_ROW_FADE * r)
+        treads = []
         for k in range(nseg):
-            specs.append((-span / 2.0 + (k + 0.5) * span / nseg, C.WALL_Y + top / 2.0,
-                          -dist, span / nseg, top, C.BLEACHER_STEP_DEPTH))
-    _boxes(geo(s, 'wall_bleachers', 800, -150, material=m_bleach), specs)
+            cx = -span / 2.0 + (k + 0.5) * seg
+            treads.append((cx, C.WALL_Y + top / 2.0, -(front + C.WALL_STEP_DEPTH / 2.0),
+                           seg, top, C.WALL_STEP_DEPTH))
+            risers.append((cx, C.WALL_Y + r * C.WALL_STEP_RISE + (C.WALL_STEP_RISE - 0.08) / 2.0,
+                           -front + 0.02, seg, C.WALL_STEP_RISE - 0.08, 0.04))
+            rails.append((cx, C.WALL_Y + top + C.WALL_RAIL_H, -front - 0.12, seg, 0.06, 0.06))
+            rails.append((cx, C.WALL_Y + top + C.WALL_RAIL_H * 0.5, -front - 0.12, seg, 0.035, 0.035))
+        m = mat('wall_tread{}'.format(r), tuple(c * fade for c in C.COL_BLEACHER))
+        _boxes(geo(s, 'wall_tread{}'.format(r), 1000, -150 * r, material=m), treads)
+    _boxes(geo(s, 'wall_risers', 800, -450, material=mat('wall_riser', C.COL_WALL_RISER)),
+           risers)
+    _boxes(geo(s, 'wall_rails', 800, -600, material=m_post), rails)
+    # Rail posts between every other pair of seats, copied onto points along each lip.
+    g = geo(s, 'wall_rail_posts', 800, -750, material=m_post)
+    post = create(g, 'boxSOP', 'post', 0, 0, sizex=0.06, sizey=C.WALL_RAIL_H, sizez=0.06,
+                  ty=C.WALL_RAIL_H / 2.0)
+    merge = create(g, 'mergeSOP', 'lips', 0, -150)
+    npost = int(span / C.WALL_RAIL_POST_SPACING)
+    for r in range(C.WALL_ROWS):
+        front = C.WALL_STAND_START + r * C.WALL_STEP_DEPTH
+        y = C.WALL_Y + (r + 1) * C.WALL_STEP_RISE
+        half = (npost - 1) / 2.0 * C.WALL_RAIL_POST_SPACING
+        ln = create(g, 'lineSOP', 'lip{}'.format(r), -200, -150 - 110 * r,
+                    pax=-half, pay=y, paz=-front - 0.12, pbx=half, pby=y, pbz=-front - 0.12,
+                    points=npost)
+        wire(ln, merge, r)
+    cp = create(g, 'copySOP', 'copy', 200, 0)
+    wire(post, cp, 0)
+    wire(merge, cp, 1)
+    flag_out(cp)
     g = geo(s, 'wall_floor', 800, 0, material=m_floor)
     flag_out(create(g, 'gridSOP', 'grid', 0, 0, orient='zx', sizex=70, sizey=70,
                     rows=12, cols=12, ty=C.WALL_Y))
