@@ -17,10 +17,10 @@ const float FOG_NEAR = 9.0;
 const float FOG_FAR  = 45.0;
 
 const vec3 SKY_GROUND  = vec3(0.04, 0.02, 0.06);
-const vec3 SKY_HORIZON = vec3(1.00, 0.45, 0.12);
-const vec3 SKY_MID     = vec3(0.75, 0.12, 0.42);
+const vec3 SKY_HORIZON = vec3(0.16, 0.06, 0.16);
+const vec3 SKY_MID     = vec3(0.42, 0.16, 0.30);
 const vec3 SKY_TOP     = vec3(0.07, 0.03, 0.22);
-const float SKY_BANDS  = 14.0;
+const float SKY_BANDS  = 40.0;
 
 in Vertex {
 	vec4 color;
@@ -43,7 +43,7 @@ vec4 fetchNearest(sampler2D s, vec2 uv)
 
 const vec3 SUN_DIR = normalize(vec3(-0.6, 0.12, -0.8));
 
-// Tekken 2 style sunset: banded gradient, low sun, streaky clouds.
+// Calm dusk: smooth banded gradient, darkest behind the fighters.
 const float BAYER4[16] = float[16](
 	0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
 	3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -57,18 +57,10 @@ vec3 sky(vec3 dir)
 	float hb = clamp(dir.y, -1.0, 1.0) * SKY_BANDS;
 	float h = (floor(hb) + step(th, fract(hb))) / SKY_BANDS;
 	if (h < 0.0)
-		return mix(SKY_HORIZON * 0.35, SKY_GROUND, clamp(-h * 4.0, 0.0, 1.0));
-	vec3 c = mix(SKY_HORIZON, SKY_MID, smoothstep(0.0, 0.3, h));
-	c = mix(c, SKY_TOP, smoothstep(0.25, 0.8, h));
-	float az = atan(dir.z, dir.x);
-	float hy = dir.y;
-	float streak = sin(az * 23.0 + sin(az * 5.0) * 3.0 + hy * 40.0) * 0.5 + 0.5;
-	float band = smoothstep(0.04, 0.08, hy) * (1.0 - smoothstep(0.14, 0.2, hy));
-	float cloud = step(0.7, streak) * step(0.5, band);
-	c = mix(c, vec3(0.98, 0.62, 0.48), cloud * 0.55);
-	float sun = dot(dir, SUN_DIR);
-	c += vec3(1.0, 0.6, 0.2) * pow(max(sun, 0.0), 24.0) * 0.8;
-	c = mix(c, vec3(1.0, 0.95, 0.75), step(0.9985, sun));
+		return mix(SKY_HORIZON * 0.6, SKY_GROUND, clamp(-h * 4.0, 0.0, 1.0));
+	// dark, quiet band behind the fighters, easing up into a muted dusk
+	vec3 c = mix(SKY_HORIZON, SKY_MID, smoothstep(0.02, 0.3, h));
+	c = mix(c, SKY_TOP, smoothstep(0.3, 0.8, h));
 	return c;
 }
 
