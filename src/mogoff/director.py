@@ -61,7 +61,7 @@ HEAD_LIMIT = 1.8   # keeps the fighters off the screen seams at the cube corners
 FIGHT_AXIS = math.radians(45.0)
 FIGHT_SWAY = math.radians(10.0)
 HITSTOP = 0.1      # seconds the fight freezes on impact (~6 frames)
-STANCE_HZ = 1.9    # Tekken-style idle bounce: weight shifts side to side
+STANCE_HZ = 0.95   # Tekken-style idle bounce: weight shifts side to side
 
 EXEC_TEXT = '''import mogoff.director
 def onFrameStart(frame):
