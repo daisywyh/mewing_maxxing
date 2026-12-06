@@ -125,7 +125,8 @@ def build(comp, ctx):
     n_items = len(catalogue)
 
     # Seat -> item: shuffled round-robin so every item appears about equally.
-    seats = [s for s in _seats(ctx) if rnd.random() >= EMPTY_SEATS]
+    # Entrance wall seats (far below the arena) are always full.
+    seats = [s for s in _seats(ctx) if rnd.random() >= EMPTY_SEATS or s[1] < C.WALL_Y / 2]
     order = list(range(n_items))
     groups = [[] for _ in range(n_items)]
     for i, s in enumerate(seats):

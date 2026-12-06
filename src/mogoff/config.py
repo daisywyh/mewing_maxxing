@@ -42,12 +42,14 @@ LIGHTS_Y = 5.6
 # WALL_PIX and upscaled 9x with nearest neighbour to the wall's pixels.
 WALL_W, WALL_H = 8640, 2448
 WALL_PIX_W, WALL_PIX_H = 960, 272
-WALL_CAM_Y = 3.6
-WALL_CAM_RX = -7.0         # tilted down a little so every tier of seats shows
-WALL_CAM_Z = 3.0
+# Framed so the bottom edge cuts the first step and the top row's statues
+# (even mid-wave) end below the banner.
+WALL_CAM_Y = 3.05
+WALL_CAM_RX = 0.0
+WALL_CAM_Z = 5.0
 WALL_HFOV = 78.0
 WALL_Y = -300.0            # the wall's own endless stand sits far below the arena
-WALL_ROWS = 6
+WALL_ROWS = 5
 WALL_STAND_LENGTH = 44.0   # runs well past both edges of the wall's view
 WALL_BANNER_H = 0.2        # scrolling MOG OFF / names banner, fraction of height
 WALL_BANNER_SPEED = 0.1    # banner tiles per second
@@ -85,7 +87,6 @@ CUBE_DEPTH = 0.06              # keep geometry this far in front of the glass (r
 # Palette (linear-ish 0..1)
 COL_CANVAS = (0.13, 0.30, 0.85)
 COL_APRON = (0.80, 0.06, 0.10)
-COL_SEAT = (0.62, 0.10, 0.14)      # wall stand's stadium seats
 APRON_SKIRT_DROP = 1.4           # how far the black curtain skirt hangs below the apron
 COL_POST = (0.40, 0.42, 0.48)   # steel
 COL_ROPES = ((0.10, 0.25, 0.95), (0.95, 0.95, 0.95), (0.92, 0.08, 0.12))
