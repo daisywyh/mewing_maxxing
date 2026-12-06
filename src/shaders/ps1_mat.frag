@@ -3,6 +3,7 @@
 // The constants below are the global look of the arena; edit them live.
 uniform vec4 uDiffuse;
 uniform vec4 uMode;
+uniform vec4 uRim;     // rgb, strength: coloured rim light (fighters)
 uniform sampler2D sTex;
 
 // Lights are placed relative to each face's camera (key from above and
@@ -61,6 +62,8 @@ vec3 sky(vec3 dir)
 	// dark, quiet band behind the fighters, easing up into a muted dusk
 	vec3 c = mix(SKY_HORIZON, SKY_MID, smoothstep(0.02, 0.3, h));
 	c = mix(c, SKY_TOP, smoothstep(0.3, 0.8, h));
+	// a hint of the orange sunset above the stands
+	c = mix(c, vec3(0.85, 0.38, 0.12), 0.6 * smoothstep(0.07, 0.2, h) * (1.0 - smoothstep(0.3, 0.55, h)));
 	return c;
 }
 
@@ -92,6 +95,10 @@ void main()
 		light += RIM1_COL * max(dot(n, -rim1Dir), 0.0) * 0.45;
 		light += RIM2_COL * max(dot(n, -rim2Dir), 0.0) * 0.45;
 		c.rgb *= light;
+		if (uRim.w > 0.0) {
+			float f = 1.0 - max(dot(n, normalize(camPos - iVert.worldPos)), 0.0);
+			c.rgb += uRim.rgb * uRim.w * f * f;
+		}
 		float fog = smoothstep(FOG_NEAR, FOG_FAR, iVert.camDist);
 		c.rgb = mix(c.rgb, FOG_COL, fog);
 	}

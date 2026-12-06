@@ -191,6 +191,23 @@ def build(root):
     g = geo(s, 'arena_bleachers', 400, -150, material=m_bleach)
     _boxes(g, specs)
 
+    # Warm stadium floodlight banks on the far walls, above the stands
+    housings, lamps = [], []
+    for k in range(4):
+        a = math.radians(90 * k)
+        sa, ca = math.sin(a), math.cos(a)
+        for t in (-6.5, -3.2, 3.2, 6.5):
+            cx, cz = C.LIGHTS_DIST * sa + t * ca, C.LIGHTS_DIST * ca - t * sa
+            w = (1.7, 0.45, 0.3) if k % 2 == 0 else (0.3, 0.45, 1.7)
+            housings.append((cx, C.LIGHTS_Y, cz) + w)
+            for r in (0.0,):
+                for j in (-0.6, -0.2, 0.2, 0.6):
+                    lx, lz = cx + j * ca - 0.17 * sa, cz - j * sa - 0.17 * ca
+                    lw = (0.3, 0.28, 0.05) if k % 2 == 0 else (0.05, 0.28, 0.3)
+                    lamps.append((lx, C.LIGHTS_Y + r, lz) + lw)
+    _boxes(geo(s, 'arena_light_banks', 600, -300, material=m_post), housings)
+    _boxes(geo(s, 'arena_light_lamps', 600, -450, material=mat('flood', C.COL_FLOOD, unlit=True)), lamps)
+
     # Low-poly canopy over the ring: box truss, par cans and a striped
     # hip roof, baked to OBJ by tools/canopy_mesh.py
     for k, (part, m) in enumerate((('truss', m_truss), ('cans', m_can), ('lenses', m_lamp),

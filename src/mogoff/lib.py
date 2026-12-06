@@ -46,6 +46,7 @@ def make_ps1_mat(parent, name, color=(1, 1, 1), alpha=1.0, tex=None,
          vec1valuez=1 if sky else 0, vec1valuew=0)
     setp(m, vec2name='uWobble', vec2valuey=C.WOBBLE_PX, vec2valuez=C.WOBBLE_RATE)
     m.par.vec2valuex.expr = 'absTime.seconds'
+    setp(m, vec3name='uRim', vec3valuex=0, vec3valuey=0, vec3valuez=0, vec3valuew=0)   # rim light (rgb, strength), set per fighter by rim.py
     if snap:
         try:
             m.par.vec1valuew.expr = snap_expr

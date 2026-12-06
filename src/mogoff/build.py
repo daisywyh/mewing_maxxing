@@ -80,6 +80,8 @@ def build(project_comp):
     rig.build(root)
     for i, name in enumerate(('fighters', 'crowd', 'hud')):
         _plugin(root, name, ctx, -200 + i * 200)
+    from . import rim
+    rim.build(root)
     output.build(root)
 
     pe = create(root, 'parameterexecuteDAT', 'rebuild_exec', 600, 400)
