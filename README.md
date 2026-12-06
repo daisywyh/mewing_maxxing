@@ -36,3 +36,7 @@ record sides to `renders/`, seed.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layout and the
 interfaces each part plugs into.
+
+## Credits and licences
+
+The museum models are by The British Museum on Sketchfab, licensed CC BY-NC-SA 4.0 (non-commercial, ShareAlike). The converted assets and the standalone `MogOff.toe` / `MogOff.tox` that embed them carry the same licence. The ring font is Russo One (SIL OFL 1.1). Per-model attribution and the full list are in [CREDITS.md](CREDITS.md).
