@@ -133,7 +133,7 @@ affine=True)` for the PS1 look, or any MAT. Everything under
 `fighters/*` is rendered by all four cameras.
 
 Implemented in `fighters.py`: each museum piece (`assets/museum/<id>.obj`
-+ texture) starts solid, dissolves into a fine cloud of GRID x GRID dots
++ texture) starts solid, dissolves into a cloud of grid-snapped voxels (from GRID x GRID dots)
 coloured from its surface, which reforms as the user's mewing head model
 (`tools/mewing_model.py` -> `assets/face/mewing.obj`; start points and
 pairing by shading from `tools/swirl_maps.py` -> `assets/museum/swirl/`,
