@@ -62,3 +62,10 @@ class TouchDesignerLoaderTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "No model scenes"):
                 create_museum_loaders(directory, network)
         self.assertEqual(network.children, {})
+
+    def test_missing_models_directory_explains_how_to_download(self):
+        network = MockOperator("/project1", "baseCOMP")
+        with TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "sketchfab_library.py download UID"):
+                create_museum_loaders(Path(directory) / "models", network)
+        self.assertEqual(network.children, {})

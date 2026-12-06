@@ -189,16 +189,22 @@ def download_model(row, library, authorization):
     return "downloaded", destination / relative_scene
 
 
-def download_library(directory, limit, authorization):
+def download_models(directory, uids, authorization):
     with (directory / "manifest.json").open(encoding="utf-8") as handle:
-        rows = json.load(handle)
+        catalogue = {row["uid"]: row for row in json.load(handle)}
+    selected = []
+    for uid in dict.fromkeys(uids):
+        if uid not in catalogue:
+            raise ValueError(f"Model UID {uid} is not in manifest.json")
+        row = catalogue[uid]
+        if not row["isDownloadable"]:
+            raise ValueError(f"{row['name']} ({uid}) is not downloadable on Sketchfab")
+        selected.append(row)
+
     library = directory / "models"
     library.mkdir(exist_ok=True)
     counts = Counter()
-    for row in rows:
-        if not row["isDownloadable"]:
-            counts["not downloadable"] += 1
-            continue
+    for row in selected:
         try:
             status, path = download_model(row, library, authorization)
         except HTTPError as exc:
@@ -214,33 +220,29 @@ def download_library(directory, limit, authorization):
         else:
             print(f"{status}: {path}")
             counts[status] += 1
-        if limit is not None and counts["downloaded"] >= limit:
-            break
-    print("; ".join(f"{counts[key]} {key}" for key in
-                    ("downloaded", "existing", "not downloadable", "failed")))
+    print("; ".join(f"{counts[key]} {key}" for key in ("downloaded", "existing", "failed")))
     return bool(counts["failed"])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", type=Path, default=Path("."), help="work/output directory")
+    parser.add_argument("--directory", type=Path, default=Path(__file__).resolve().parent,
+                        help="manifest and output directory (default: directory containing this script)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("manifest", help="fetch public catalogue and write JSON and CSV")
-    download = commands.add_parser("download", help="download assets listed in the manifest")
-    download.add_argument("--limit", type=int, help="stop after this many new downloads")
+    download = commands.add_parser("download", help="download only the requested models")
+    download.add_argument("uids", nargs="+", metavar="UID", help="one or more model UIDs from manifest.json")
     args = parser.parse_args()
     try:
         if args.command == "manifest":
             write_manifest(args.directory)
             return 0
-        if args.limit is not None and args.limit < 1:
-            parser.error("--limit must be positive")
         token = os.environ.get("SKETCHFAB_API_TOKEN")
         oauth = os.environ.get("SKETCHFAB_OAUTH_ACCESS_TOKEN")
         if not (token or oauth):
             parser.error("set SKETCHFAB_API_TOKEN or SKETCHFAB_OAUTH_ACCESS_TOKEN")
         authorization = f"Token {token}" if token else f"Bearer {oauth}"
-        return download_library(args.directory, args.limit, authorization)
+        return download_models(args.directory, args.uids, authorization)
     except HTTPError as exc:
         print(f"Sketchfab request failed: HTTP {exc.code}", file=sys.stderr)
     except (OSError, ValueError, http.client.HTTPException) as exc:

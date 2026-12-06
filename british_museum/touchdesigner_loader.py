@@ -14,18 +14,19 @@ def find_model_scene(folder):
 
 
 def create_museum_loaders(models_dir, network):
-    """Create a Base COMP with one glTF In COMP per model, without importing geometry."""
-    root = Path(models_dir).expanduser().resolve(strict=True)
-    if not root.is_dir():
+    """Create one glTF In COMP per downloaded scene, without importing geometry."""
+    root = Path(models_dir).expanduser().resolve()
+    if root.exists() and not root.is_dir():
         raise NotADirectoryError(root)
     scenes = {}
-    for folder in sorted(root.iterdir()):
+    for folder in sorted(root.iterdir()) if root.is_dir() else ():
         if folder.is_dir() and not folder.name.startswith("."):
             scene = find_model_scene(folder)
             if scene is not None:
                 scenes[folder.name] = scene
     if not scenes:
-        raise ValueError(f"No model scenes found in {root}")
+        raise ValueError(f"No model scenes found in {root}. "
+                         "Download a model first with sketchfab_library.py download UID.")
 
     manifest = root.parent / "manifest.json"
     titles = {}

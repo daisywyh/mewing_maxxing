@@ -2,6 +2,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import csv
 import io
 import json
+import os
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
@@ -91,13 +92,34 @@ class DownloadTest(unittest.TestCase):
             self.assertEqual(list(root.iterdir()), [])
 
     def test_non_downloadable_models_do_not_call_download_api(self):
-        with TemporaryDirectory() as directory, redirect_stdout(io.StringIO()) as out:
+        with TemporaryDirectory() as directory:
             manifest = Path(directory) / "manifest.json"
-            manifest.write_text(json.dumps([{"uid": UID, "isDownloadable": False}]))
+            manifest.write_text(json.dumps([{"uid": UID, "name": "Museum object", "isDownloadable": False}]))
             with patch.object(library, "api_json") as api:
-                self.assertFalse(library.download_library(Path(directory), None, "Token example"))
+                with self.assertRaisesRegex(ValueError, "Museum object .* is not downloadable on Sketchfab"):
+                    library.download_models(Path(directory), [UID], "Token example")
             api.assert_not_called()
-            self.assertIn("1 not downloadable", out.getvalue())
+
+    def test_only_fetches_requested_uids_in_order(self):
+        second, unused = "b" * 32, "c" * 32
+        rows = [{"uid": uid, "isDownloadable": True} for uid in (UID, unused, second)]
+        with TemporaryDirectory() as directory, redirect_stdout(io.StringIO()) as out:
+            root = Path(directory)
+            (root / "manifest.json").write_text(json.dumps(rows), encoding="utf-8")
+            with patch.object(library, "download_model", return_value=("existing", "scene.glb")) as download:
+                self.assertFalse(library.download_models(root, [second, UID, second], "Token example"))
+                self.assertEqual([call.args[0]["uid"] for call in download.call_args_list], [second, UID])
+                with self.assertRaisesRegex(ValueError, "is not in manifest.json"):
+                    library.download_models(root, [UID, "d" * 32], "Token example")
+                self.assertEqual(download.call_count, 2)
+            self.assertIn("0 downloaded; 2 existing; 0 failed", out.getvalue())
+
+    def test_download_requires_a_token(self):
+        with patch.dict(os.environ, clear=True), patch("sys.argv", ["sketchfab_library.py", "download", UID]):
+            with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit) as exit_info:
+                library.main()
+        self.assertEqual(exit_info.exception.code, 2)
+        self.assertIn("set SKETCHFAB_API_TOKEN", error.getvalue())
 
     def test_rate_limit_honors_retry_after(self):
         response = object()

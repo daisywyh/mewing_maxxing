@@ -2,49 +2,25 @@
 
 The manifests list the public [British Museum collection](https://sketchfab.com/britishmuseum), including objects whose owners have not enabled downloads. The script downloads only objects the official [Sketchfab API](https://sketchfab.com/developers/download-api) marks as downloadable. It does not use the viewer to get files for the other objects.
 
-## Fetch the private release from a Devin session
+## Download models as needed from a Devin session
 
-The GLBs are stored as assets of the private [`british-museum-models-v1` release](https://github.com/daisywyh/mewing_maxxing/releases/tag/british-museum-models-v1), not committed to Git. From a checkout of `daisywyh/mewing_maxxing` containing this directory, run in the TouchDesigner bot's Devin session:
-
-```sh
-python3 british_museum/fetch_models.py
-```
-
-The session needs an authenticated GitHub CLI or a `GITHUB_TOKEN` scoped to `mewing_maxxing` with **Contents: read**. The fetcher uses the manifest attached to the release even if the working-tree manifest has been rebuilt. It prefers `gh release download` and falls back to the GitHub API when `GITHUB_TOKEN` is set. It skips complete files, restores the `british_museum/models/<uid>/scene.glb` layout, and does not need Sketchfab credentials. Use that session's `british_museum/models` path in the Textport helper below.
-
-### Rebuild from Sketchfab
-
-Use Python 3.9 or newer; no Python packages are needed. From `british_museum/`:
+Use Python 3.9 or newer; no packages are needed. Look up the object by name in `british_museum/manifest.csv` or `manifest.json`, and copy its `uid`. Bind the TouchDesigner bot's [Sketchfab API token](https://sketchfab.com/settings/password) to `SKETCHFAB_API_TOKEN` in the session environment. From the root of the `daisywyh/mewing_maxxing` checkout, run:
 
 ```sh
-python3 sketchfab_library.py manifest
-# Set SKETCHFAB_API_TOKEN in your environment using your own Sketchfab API token.
-python3 sketchfab_library.py download
+python3 british_museum/sketchfab_library.py download a824ae64810741c6a9d42dd44b1d3f13
 ```
 
-Use the token from your [Sketchfab account settings](https://sketchfab.com/settings/password), or set `SKETCHFAB_OAUTH_ACCESS_TOKEN` if you have a Sketchfab OAuth access token. Don't put either token in the manifests, script, or shared files.
+The example downloads **Huaxtec figure**. Append more UIDs to fetch more models. The command contacts Sketchfab only for the requested models that are not already present. It reports an error if a UID is missing from the manifest or the model cannot be downloaded. GLBs are saved as `british_museum/models/<uid>/scene.glb`; when Sketchfab offers only glTF, its extracted scene and textures are kept together in that model's folder. Downloaded files are ignored by Git.
 
-- `manifest.json` and `manifest.csv` contain names, UIDs, model page URLs, license labels, geometry counts, download availability, and advertised archive sizes.
-- Assets are written under `models/<uid>/`. Rerun the download command to skip existing models and retry any failures. Downloads interrupted mid-file restart that model, not the collection. `download --limit 1` fetches just one new asset for a quick test.
-- To set another working directory, pass `--directory PATH` before `manifest` or `download`.
-- Keep model-page attribution and comply with each model's license; many of these prohibit commercial use and/or require ShareAlike. A blank license is not a grant of permission; verify the terms before reuse.
-
-### Release preparation (maintainer)
-
-Keep the repository and release private. Verify that you have permission to host and share each asset with the intended account before uploading, especially the model without a listed license. From a full local copy, prepare the unique release asset names without copying the GLBs or contacting GitHub:
+To refresh the public catalogue (no token needed):
 
 ```sh
-python3 fetch_models.py --prepare-upload
+python3 british_museum/sketchfab_library.py manifest
 ```
 
-After authorizing and pushing the code, run from `british_museum/` to tag that commit and publish the assets alongside the pinned manifest:
+If you use a Sketchfab OAuth access token instead, bind it as `SKETCHFAB_OAUTH_ACCESS_TOKEN`. Don't put either token in the manifests, script, or shared files. To use a different manifest and output directory, pass `--directory PATH` before the subcommand.
 
-```sh
-gh release create british-museum-models-v1 models/.upload-british-museum-models-v1/*.glb manifest.json \
-  --repo daisywyh/mewing_maxxing --target "$(git rev-parse HEAD)" \
-  --title "British Museum Sketchfab models v1" \
-  --notes "137 GLBs. See manifest.json for object pages and license information."
-```
+Keep model-page attribution and comply with each model's license; many prohibit commercial use and/or require ShareAlike. A blank license is not a grant of permission; verify the terms before reuse.
 
 ## Import into TouchDesigner
 
@@ -54,7 +30,7 @@ gh release create british-museum-models-v1 models/.upload-british-museum-models-
 
 TouchDesigner imports glTF 2.0 and GLB directly. The script prefers a single-file GLB and otherwise extracts the glTF ZIP without changing its layout; no Blender conversion to FBX or OBJ is necessary.
 
-### Set up loaders for the whole library
+### Set up loaders for downloaded models
 
 Open the **Textport** in TouchDesigner and run the two lines below, replacing the paths and target network as needed:
 
@@ -63,7 +39,7 @@ exec(open(r"/path/to/library/touchdesigner_loader.py", encoding="utf-8").read())
 library = create_museum_loaders(r"/path/to/library/models", op("/project1"))
 ```
 
-Open the new `british_museum` Base COMP. Each downloaded model has a glTF In COMP named `model_<uid>`, with the museum title in its comment when the manifest is available. Nothing imports until you pulse **Import** on a model; this avoids loading the whole collection into memory. Run the helper again after downloading more files to add new loaders without changing existing ones.
+Open the new `british_museum` Base COMP. Only downloaded models get a glTF In COMP named `model_<uid>`, with the museum title in its comment when the manifest is available. Pulse **Import** on the model you want to load. Run the helper again after downloading more files to add new loaders without changing existing ones.
 
 To save this loader network as a `.tox`, right-click the Base COMP and choose **Save Component…** in TouchDesigner. The GLB and glTF files remain on disk; if you move the library or the `.tox` to another computer, set up the loaders again using the new location.
 
