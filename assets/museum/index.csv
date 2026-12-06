@@ -1,11 +1,8 @@
 id,obj,tex,r,g,b,name,short,subtitle
 jennings_dog,jennings_dog.obj,jennings_dog.jpg,129.461555,109.278957,88.464554,The Jennings Dog,Jennings Dog,
 roy_priest,roy_priest.obj,roy_priest.jpg,81.603580,78.304310,81.089870,"Statue of Roy, High Priest of Amun",Roy,High Priest of Amun
-cesar,cesar.obj,cesar.jpg,119.444374,118.307461,117.702557,César (Louvre),César,Louvre
 lewis_queen,lewis_queen.obj,lewis_queen.jpg,103.977230,85.734989,61.030331,Queen from the Lewis Chessmen,Lewis Queen,Lewis Chessmen
 lewis_king,lewis_king.obj,lewis_king.jpg,119.373993,93.133541,58.698944,King from the Lewis Chessmen,Lewis King,Lewis Chessmen
-mass_chalice,mass_chalice.obj,mass_chalice.jpg,126.451862,100.066013,49.792786,Mass Chalice,Mass Chalice,
-nefertiti,nefertiti.obj,nefertiti.jpg,93.010986,70.571163,47.073105,Nefertiti Bust,Nefertiti,Bust
 zeus,zeus.obj,zeus.jpg,100.828548,93.313084,86.908752,Colossal Marble Bust of Zeus,Zeus,Colossal Marble Bust
 amenemhat,amenemhat.obj,amenemhat.jpg,120.245697,115.340740,107.490490,Granite Head of Amenemhat III,Amenemhat III,Granite Head
 xiuhcoatl,xiuhcoatl.obj,xiuhcoatl.jpg,132.010792,126.558464,118.572166,"Stone Figure of Xiuhcoatl, Fire Serpent",Xiuhcoatl,Fire Serpent
