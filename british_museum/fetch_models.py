@@ -19,9 +19,8 @@ TAG = "british-museum-models-v1"
 API = f"https://api.github.com/repos/{REPO}"
 
 
-def model_uids(directory):
-    with (directory / "manifest.json").open(encoding="utf-8") as handle:
-        uids = [row["uid"] for row in json.load(handle) if row["isDownloadable"]]
+def model_uids(rows):
+    uids = [row["uid"] for row in rows if row["isDownloadable"]]
     if not uids or len(set(uids)) != len(uids) or any(
         not re.fullmatch(r"[0-9a-f]{32}", uid) for uid in uids
     ):
@@ -46,7 +45,7 @@ def github_request(path, token, accept="application/vnd.github+json"):
     return open_with_retry(request)
 
 
-def github_assets(names, staging, token):
+def github_inventory(token):
     with github_request(f"/releases/tags/{TAG}", token) as response:
         release_id = int(json.load(response)["id"])
     assets = {}
@@ -58,12 +57,20 @@ def github_assets(names, staging, token):
         if len(items) < 100:
             break
         page += 1
+    return assets
+
+
+def github_asset(asset, token):
+    return github_request(f"/releases/assets/{int(asset['id'])}", token, "application/octet-stream")
+
+
+def github_assets(names, staging, token, assets):
     for name in names:
         if name not in assets:
             continue
         asset = assets[name]
         partial = staging / f"{name}.part"
-        with github_request(f"/releases/assets/{int(asset['id'])}", token, "application/octet-stream") as response:
+        with github_asset(asset, token) as response:
             with partial.open("wb") as output:
                 shutil.copyfileobj(response, output)
         if partial.stat().st_size != asset["size"] or not complete_glb(partial):
@@ -72,7 +79,26 @@ def github_assets(names, staging, token):
 
 
 def fetch(directory):
-    uids = model_uids(directory)
+    token = os.environ.get("GITHUB_TOKEN")
+    gh = shutil.which("gh")
+    command = ["gh", "release", "download", TAG, "--repo", REPO]
+    assets = None
+    manifest = None
+    if gh:
+        result = subprocess.run(command + ["--pattern", "manifest.json", "--output", "-"],
+                                stdout=subprocess.PIPE, check=False)
+        if result.returncode == 0:
+            manifest = json.loads(result.stdout)
+    if manifest is None and token:
+        assets = github_inventory(token)
+        if "manifest.json" in assets:
+            with github_asset(assets["manifest.json"], token) as response:
+                manifest = json.load(response)
+    if manifest is None:
+        raise ValueError(f"Could not read manifest.json from {TAG}. Authenticate gh or supply "
+                         "GITHUB_TOKEN with Contents: read for the private repository.")
+
+    uids = model_uids(manifest)
     library = directory / "models"
     pending = [uid for uid in uids if not complete_glb(library / uid / "scene.glb")]
     if not pending:
@@ -83,15 +109,15 @@ def fetch(directory):
     staging.mkdir(parents=True, exist_ok=True)
     names = [f"{uid}.glb" for uid in pending]
     missing = [name for name in names if not complete_glb(staging / name)]
-    if missing and shutil.which("gh"):
-        command = ["gh", "release", "download", TAG, "--repo", REPO, "--dir", str(staging), "--clobber"]
+    if missing and gh:
+        download = command + ["--dir", str(staging), "--clobber"]
         for name in missing:
-            command.extend(("--pattern", name))
-        subprocess.run(command, check=False)
+            download.extend(("--pattern", name))
+        subprocess.run(download, check=False)
 
     missing = [name for name in names if not complete_glb(staging / name)]
-    if missing and (token := os.environ.get("GITHUB_TOKEN")):
-        github_assets(missing, staging, token)
+    if missing and token:
+        github_assets(missing, staging, token, assets if assets is not None else github_inventory(token))
 
     missing = []
     for uid, name in zip(pending, names):
@@ -110,7 +136,8 @@ def fetch(directory):
 
 def prepare_upload(directory):
     library = directory / "models"
-    uids = model_uids(directory)
+    with (directory / "manifest.json").open(encoding="utf-8") as handle:
+        uids = model_uids(json.load(handle))
     staging = library / f".upload-{TAG}"
     paths = [library / uid / "scene.glb" for uid in uids]
     for path in paths:

@@ -10,9 +10,7 @@ The GLBs are stored as assets of the private [`british-museum-models-v1` release
 python3 british_museum/fetch_models.py
 ```
 
-The session needs an authenticated GitHub CLI or a `GITHUB_TOKEN` scoped to `mewing_maxxing` with **Contents: read**. The fetcher prefers `gh release download` and falls back to the GitHub API when `GITHUB_TOKEN` is set. It skips complete files, restores the `british_museum/models/<uid>/scene.glb` layout, and does not need Sketchfab credentials. Use that session's `british_museum/models` path in the Textport helper below.
-
-If the library code isn't on the default branch yet, use a checkout of the release tag.
+The session needs an authenticated GitHub CLI or a `GITHUB_TOKEN` scoped to `mewing_maxxing` with **Contents: read**. The fetcher uses the manifest attached to the release even if the working-tree manifest has been rebuilt. It prefers `gh release download` and falls back to the GitHub API when `GITHUB_TOKEN` is set. It skips complete files, restores the `british_museum/models/<uid>/scene.glb` layout, and does not need Sketchfab credentials. Use that session's `british_museum/models` path in the Textport helper below.
 
 ### Rebuild from Sketchfab
 
