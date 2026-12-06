@@ -39,7 +39,6 @@ MOVES = ('MEWING UPPERCUT!', 'CANTHAL TILT CRUSH!', 'JAWLINE JAB!', 'HUNTER EYES
          'FRAUDMAX FAKEOUT!', 'COPE CRUSHER!', 'BUCCAL FAT BLAST!', 'GUA SHA SLAP!',
          'THUMBPULL THRUST!', 'SKINCARE SUPLEX!', 'BROW RIDGE BASH!')
 MOVE_LEN = 0.8   # seconds an attack name stays up
-MOVE_GAP = 5.0   # at least this many seconds between attack names
 FIGHT_LEN = 0.45  # seconds FIGHT! is up before the fight starts
 SPARK_LEN = 0.3   # seconds a hit spark lasts
 
@@ -554,8 +553,7 @@ def _attack_name(comp, s, phase, t):
     (rising edge of director a_hit / b_hit). Returns the uMove uniform."""
     for who, key in ((1.0, 'a_hit'), (0.0, 'b_hit')):
         v = s.get(key, 0.0)
-        if (phase == FIGHT and v > 0.8 and _mem.get('prev_' + key, 0.0) <= 0.8
-                and t - _mem.get('move_t0', -99.0) > MOVE_GAP):
+        if phase == FIGHT and v > 0.8 and _mem.get('prev_' + key, 0.0) <= 0.8:
             last = _mem.get('move_text')
             name = random.choice([m for m in MOVES if m != last])
             _set_text(comp, 'move', name)

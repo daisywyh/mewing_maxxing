@@ -60,6 +60,9 @@ HEAD_LIMIT = 1.8   # keeps the fighters off the screen seams at the cube corners
 # head the other one is still in view; circling sways around it.
 FIGHT_AXIS = math.radians(45.0)
 FIGHT_SWAY = math.radians(10.0)
+CORNER_SCALE = 1.9   # corner distance (x ORBIT_RADIUS): start far back so the clash reads
+FIGHT_SCALE = 1.2    # fight orbit (x ORBIT_RADIUS)
+CHARGE_LEN = 0.6     # seconds both heads charge out of their corners at FIGHT!
 HITSTOP = 0.1      # seconds the fight freezes on impact (~6 frames)
 STANCE_HZ = 0.95   # Tekken-style idle bounce: weight shifts side to side
 
@@ -220,7 +223,7 @@ def _start_round(comp, st, a, b):
     st['psl'] = [_base_psl(st, a), _base_psl(st, b)]
     st['hit'] = [0.0, 0.0]
     st['lunge'] = None
-    st['next_lunge'] = 1.5
+    st['next_lunge'] = CHARGE_LEN   # first hit lands right after the charge
     st['ang'] = st['rng'].uniform(0, 2 * math.pi)
     st['spin'] = st['rng'].choice((-1.0, 1.0))
     _set_phase(st, 0)
@@ -300,7 +303,7 @@ def _snapshot(st):
 
 def _corner_pose(side):
     """Squared up in the corners, facing each other along FIGHT_AXIS."""
-    r = -C.ORBIT_RADIUS * 1.25 if side == 0 else C.ORBIT_RADIUS * 1.25
+    r = C.ORBIT_RADIUS * CORNER_SCALE * (-1.0 if side == 0 else 1.0)
     return r * math.cos(FIGHT_AXIS), r * math.sin(FIGHT_AXIS)
 
 
@@ -346,7 +349,7 @@ def _fight_motion(st, t, dt, dur_fight):
         st['spin'] = -st['spin']   # change direction now and then
     st['ang'] += speed * dt
     ang = FIGHT_AXIS + FIGHT_SWAY * math.sin(st['ang'])
-    r = C.ORBIT_RADIUS * (1.0 + 0.08 * math.sin(2.0 * math.pi * STANCE_HZ * 0.5 * t))
+    r = C.ORBIT_RADIUS * FIGHT_SCALE * (1.0 + 0.08 * math.sin(2.0 * math.pi * STANCE_HZ * 0.5 * t))
 
     # Lunges: one corner darts at the other and lands a hit at the peak.
     lunge = st['lunge']
@@ -358,8 +361,8 @@ def _fight_motion(st, t, dt, dur_fight):
         lunge['t'] += dt
         u = lunge['t'] / lunge['len']
         k = math.sin(math.pi * min(1.0, u)) ** 2
-        off[lunge['who']] = 0.75 * k     # attacker closes the gap
-        off[1 - lunge['who']] = -0.15 * k  # defender recoils
+        off[lunge['who']] = 0.85 * k     # attacker closes the gap
+        off[1 - lunge['who']] = -0.1 * k   # defender recoils
         if u > 0.5 and not lunge['hit']:
             lunge['hit'] = True
             _land_hit(st, lunge['who'])
@@ -465,6 +468,11 @@ def update(comp):
             m[3 * new_side:3 * new_side + 3] = (x, C.HEAD_Y + 1.2 * (1.0 - u) ** 2, z)
     elif pid == 1:
         m = _fight_motion(st, t, dt, dur[1])
+        if st['pt'] < CHARGE_LEN:
+            # Charge: accelerate from the corners into the fight.
+            e = (st['pt'] / CHARGE_LEN) ** 2
+            c = _corner_motion(st, t)
+            m = tuple(c[i] + (m[i] - c[i]) * e if i < 6 else m[i] for i in range(len(m)))
         u = min(1.0, st['pt'] / max(0.01, dur[1]))
         # Both morph into the mog face over the fight.
         mog = [min(1.0, u * 1.3 + 0.1 * st['wins'][st['items'][i]]) for i in (0, 1)]
