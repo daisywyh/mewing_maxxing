@@ -34,7 +34,7 @@ ORBIT_RADIUS = 1.15       # default distance of each head from ring centre
 BLEACHER_START = 7.0      # distance from centre to the first bleacher row
 BLEACHER_ROWS = 5
 BLEACHER_STEP_DEPTH = 0.9
-BLEACHER_STEP_RISE = 0.2   # low stands, so the crowd sits below the fighters
+BLEACHER_STEP_RISE = 0.5
 BLEACHER_LENGTH = 16.0
 SEAT_SPACING = 1.1
 SKY_RADIUS = 80.0
@@ -54,7 +54,7 @@ CUBE_DEPTH = 0.06              # keep geometry this far in front of the glass (r
 # Palette (linear-ish 0..1)
 COL_CANVAS = (0.13, 0.30, 0.85)
 COL_APRON = (0.80, 0.06, 0.10)
-COL_POST = (0.62, 0.64, 0.70)
+COL_POST = (0.40, 0.42, 0.48)   # steel
 COL_ROPES = ((0.10, 0.25, 0.95), (0.95, 0.95, 0.95), (0.92, 0.08, 0.12))
 COL_PAD_RED = (0.90, 0.08, 0.10)
 COL_PAD_BLUE = (0.10, 0.22, 0.95)

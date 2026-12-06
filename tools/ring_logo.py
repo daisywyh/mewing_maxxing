@@ -102,6 +102,55 @@ def main():
     im.convert('RGB').save(OUT)
     print('wrote', OUT)
     apron()
+    posts()
+
+
+# Corner post face on the glass (config: CANVAS_Y 1.0, ROPE_HEIGHTS, POST_TOP 2.7,
+# POST_HALF 0.15): 0.3 m wide, 1.75 m tall from the canvas up.
+POST_W, POST_H = 0.3, 1.75
+PAD_H = 0.26
+ROPE_HEIGHTS = (0.45, 0.9, 1.35)
+CORNERS = {'red': (226, 24, 30), 'blue': (30, 60, 235), 'white': (236, 236, 236)}
+
+
+def _shade(col, k):
+    return tuple(max(0, min(255, int(c * k))) for c in col)
+
+
+def posts():
+    """One texture per corner colour: shaded steel post, padded turnbuckle
+    covers at the three rope heights, steel cap."""
+    W, H = 96, 560
+    ppm = H / POST_H
+    for name, col in CORNERS.items():
+        im = Image.new('RGB', (W, H))
+        d = ImageDraw.Draw(im)
+        steel = (110, 114, 128)
+        for x in range(W):
+            u = (x + 0.5) / W
+            k = 0.55 + 0.6 * math.sin(math.pi * u) ** 0.7 + (0.18 if 0.28 < u < 0.36 else 0.0)
+            d.line((x, 0, x, H), fill=_shade(steel, k))
+        cap = int(0.07 * ppm)
+        for x in range(W):
+            u = (x + 0.5) / W
+            d.line((x, 0, x, cap), fill=_shade((200, 204, 214), 0.65 + 0.45 * math.sin(math.pi * u)))
+        d.line((0, cap, W, cap), fill=(30, 30, 40), width=3)
+        for h in ROPE_HEIGHTS:
+            yc = H - h * ppm
+            y0, y1 = int(yc - PAD_H * ppm / 2), int(yc + PAD_H * ppm / 2)
+            for y in range(y0, y1):
+                v = (y - y0 + 0.5) / (y1 - y0)
+                for x in range(2, W - 2):
+                    u = (x + 0.5) / W
+                    k = 0.62 + 0.5 * math.sin(math.pi * u) ** 0.6 * (0.75 + 0.25 * math.sin(math.pi * v))
+                    k += 0.25 if (0.24 < u < 0.34 and 0.15 < v < 0.85) else 0.0
+                    k *= 0.75 if v < 0.08 or v > 0.92 else 1.0
+                    im.putpixel((x, y), _shade(col, k))
+            d.rectangle((1, y0, W - 2, y1), outline=_shade(col, 0.3), width=3)
+            d.line((6, int(yc), W - 7, int(yc)), fill=_shade(col, 0.55), width=2)   # cushion seam
+        out = os.path.join(os.path.dirname(OUT), 'post_{}.png'.format(name))
+        im.save(out)
+        print('wrote', out)
 
 
 def apron():

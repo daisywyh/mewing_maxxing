@@ -26,7 +26,7 @@ from .util import create, geo, flag_out, setp, log, wire, Expr, asset, exists, r
 CATALOGUE_DIR = 'assets/catalogue'
 MUSEUM_DIR = 'assets/museum'
 SATURATION = 0.35          # texture saturation multiplier (muted crowd)
-BRIGHTNESS = 0.55          # texture value multiplier (darker crowd)
+BRIGHTNESS = 0.72          # texture value multiplier (darker crowd)
 MODEL_HEIGHT = 1.25        # museum model height in metres at scale 1
 MAX_ITEMS = 48
 EMPTY_SEATS = 0.12        # fraction of seats left empty

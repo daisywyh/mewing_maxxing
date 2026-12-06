@@ -117,8 +117,34 @@ def build(root):
     P = C.POST_HALF
     post_h = C.POST_TOP - Y + 0.05
     g = geo(s, 'ring_posts', 0, -300, material=m_post)
-    _boxes(g, [(sx * (R - P), Y + post_h / 2.0, sz * (R - P), 2 * P, post_h, 2 * P)
+    _boxes(g, [(sx * (R - P), Y + post_h / 2.0, sz * (R - P), 2 * P - 0.02, post_h, 2 * P - 0.02)
                for sx in (-1, 1) for sz in (-1, 1)])
+    # Shaded, padded post faces on the glass, two per post, in its corner colour
+    faces = {'red': [], 'blue': [], 'white': []}
+    for k in range(4):
+        a = math.radians(90 * k)
+        for lx in (-(R - P), R - P):
+            wx = lx * math.cos(a) + R * math.sin(a)
+            wz = -lx * math.sin(a) + R * math.cos(a)
+            col = 'red' if wx < 0 and wz < 0 else 'blue' if wx > 0 and wz > 0 else 'white'
+            faces[col].append((k, lx))
+    for j, (col, specs) in enumerate(faces.items()):
+        tex = create(texs, 'moviefileinTOP', 'post_' + col, 200, -150 - j * 120,
+                     file=asset('assets/ring/post_{}.png'.format(col)))
+        setp(tex, filtertype='nearest')
+        m = mat('post_face_' + col, (1, 1, 1), tex=tex, unlit=True, snap=False)
+        g = geo(s, 'ring_post_faces_' + col, 200, -450 - j * 150, material=m)
+        merge = create(g, 'mergeSOP', 'merge', 400, 0)
+        for i, (k, lx) in enumerate(specs):
+            q = create(g, 'gridSOP', 'face{}'.format(i), 0, -i * 110, orient='xy',
+                       sizex=2 * P, sizey=post_h, rows=2, cols=2)
+            a = math.radians(90 * k)
+            x = create(g, 'transformSOP', 'place{}'.format(i), 200, -i * 110, ry=90 * k,
+                       tx=lx * math.cos(a) + R * math.sin(a), ty=Y + post_h / 2.0,
+                       tz=-lx * math.sin(a) + R * math.cos(a))
+            x.inputConnectors[0].connect(q)
+            merge.inputConnectors[i].connect(x)
+        flag_out(merge)
 
     # Ropes: one geo per colour, four sides each, lying on the glass and
     # running into the posts so they turn the corner with them
@@ -141,7 +167,7 @@ def build(root):
         specs = []
         for sx, sz in cs:
             for h in C.ROPE_HEIGHTS:
-                specs.append((sx * (R - q), Y + h, sz * (R - q), 2 * q, 0.26, 2 * q))
+                specs.append((sx * (R - q), Y + h, sz * (R - q), 2 * q - 0.02, 0.26, 2 * q - 0.02))
         _boxes(g, specs)
 
     # Arena floor
