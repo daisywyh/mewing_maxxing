@@ -162,9 +162,6 @@ def build(comp, ctx):
         for i, (tx, ty, tz, ry, row) in enumerate(group):
             base[i] = (tx, ty, tz, ry, rnd.uniform(*SCALE_RANGE), rnd.uniform(0, math.tau))
             shade = 0.85 + 0.15 * rnd.random() - 0.04 * row
-            if ty < C.WALL_Y / 2:        # entrance wall: big near rows, back tiers in shadow
-                shade *= max(0.35, 1.15 - C.WALL_ROW_FADE * row)
-                base[i, 4] *= max(0.85, 1.35 - 0.12 * row)
             if path is not None:
                 tint[i] = (shade, shade, shade)
             else:

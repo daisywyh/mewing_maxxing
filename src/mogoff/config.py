@@ -44,19 +44,12 @@ WALL_W, WALL_H = 8640, 2448
 WALL_PIX_W, WALL_PIX_H = 960, 272
 # Framed so the bottom edge cuts the first step and the top row's statues
 # (even mid-wave) end below the banner.
-WALL_CAM_Y = 2.9
-WALL_CAM_RX = 3.0          # slight upward tilt: the stand climbs to just under the banner
-WALL_CAM_Z = -1.8          # 6 m in front of the nearest row, which is cropped by the bottom edge
-WALL_HFOV = 88.0
+WALL_CAM_Y = 3.05
+WALL_CAM_RX = 0.0
+WALL_CAM_Z = 5.0
+WALL_HFOV = 78.0
 WALL_Y = -300.0            # the wall's own endless stand sits far below the arena
 WALL_ROWS = 5
-WALL_STAND_START = 7.0     # front edge of the nearest tier
-WALL_STEP_DEPTH = 1.6      # deep, tall tiers so each row reads as its own band
-WALL_STEP_RISE = 0.75
-WALL_RAIL_H = 0.55         # railing height above each tier's front edge
-WALL_RAIL_POST_SPACING = 2.2
-WALL_ROW_FADE = 0.15       # each tier back is this much darker (stand and statues)
-COL_WALL_RISER = (0.02, 0.015, 0.035)
 WALL_STAND_LENGTH = 44.0   # runs well past both edges of the wall's view
 WALL_BANNER_H = 0.2        # scrolling MOG OFF / names banner, fraction of height
 WALL_BANNER_SPEED = 0.1    # banner tiles per second
