@@ -28,6 +28,7 @@ def build(root):
     for i in range(C.SIDES):
         create(rig, 'cameraCOMP', 'cam{}'.format(i + 1), i * 150, 0, clear=True,
                far=300)
+    create(rig, 'cameraCOMP', 'cam_wall', 0, -150, clear=True, far=300)
     update(rig)
     return rig
 
@@ -43,3 +44,11 @@ def update(rig):
         p.rx, p.ry, p.rz = 0.0, ry, 0.0
         p.fov = fov
         p.near = near
+    cam = rig.op('cam_wall')
+    if cam is not None:
+        p = cam.par
+        p.tx, p.ty, p.tz = 0.0, C.WALL_CAM_Y, C.WALL_CAM_Z
+        p.rx, p.ry, p.rz = 0.0, 0.0, 0.0
+        p.viewanglemethod = 'horzfov'
+        p.fov = C.WALL_HFOV
+        p.near = 0.1

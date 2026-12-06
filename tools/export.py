@@ -1,7 +1,7 @@
 """Exports the standalone deliverables (run inside MogOffDev.toe):
     tools/td.sh tools/export.py && python3 tools/make_toe.py
 
-Embeds src/ and assets/ in the VFS of template/custom_content/embed, adds a
+Also writes MogOffWall.tox (entrance wall on out_1). Embeds src/ and assets/ in the VFS of template/custom_content/embed, adds a
 start/create Execute DAT that builds the piece from there, and saves the
 template COMP as MogOff.tox with no built network inside. The dev network
 is rebuilt afterwards.
@@ -56,6 +56,13 @@ ex.par.framestart = True
 cc.op('mogoff').destroy()
 t.save(os.path.join(ROOT, 'MogOff.tox'))
 print('exported MogOff.tox with', n, 'embedded files')
+# Entrance wall: same file, but out_1 carries the wall at 8640x2448.
+disp = cc.create(textDAT, 'display')
+disp.nodeX, disp.nodeY = -300, -750
+disp.text = 'wall'
+t.save(os.path.join(ROOT, 'MogOffWall.tox'))
+disp.destroy()
+print('exported MogOffWall.tox')
 
 ex.destroy()
 e.destroy()

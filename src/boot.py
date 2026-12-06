@@ -66,6 +66,12 @@ def _log(cc, msg):
 		pass
 
 
+def _display(cc):
+	# MogOffWall.tox carries a 'display' DAT reading 'wall' (tools/export.py).
+	d = cc.op('display')
+	return d.text.strip() if d is not None else 'cube'
+
+
 def _wire(cc, root):
 	for n in EXAMPLE_NODES:
 		o = cc.op(n)
@@ -75,7 +81,8 @@ def _wire(cc, root):
 	if sel is None:
 		sel = cc.create(selectTOP, 'content')
 		sel.nodeX, sel.nodeY = 100, 100
-	sel.par.top = root.name + '/output/strip'
+	wall = _display(cc) == 'wall'
+	sel.par.top = root.name + ('/output/wall' if wall else '/output/strip')
 	out1 = cc.op('out1')
 	if out1 is not None:
 		out1.inputConnectors[0].connect(sel)
@@ -89,8 +96,8 @@ def _wire(cc, root):
 		out2.inputConnectors[0].connect(sil)
 	res = cc.parent().op('default_resolution')
 	if res is not None:
-		res.par.const0value = 5120
-		res.par.const1value = 1280
+		res.par.const0value = 8640 if wall else 5120
+		res.par.const1value = 2448 if wall else 1280
 
 
 def build():

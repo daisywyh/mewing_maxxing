@@ -37,6 +37,14 @@ BLEACHER_STEP_DEPTH = 0.9
 BLEACHER_STEP_RISE = 0.5
 LIGHTS_DIST = 16.0         # far-wall floodlight banks, from the ring centre
 LIGHTS_Y = 5.6
+# Entrance LED wall: the audience only, seen from the ring edge looking out at
+# the side-1 stand (the one behind the fighters on side 1). Rendered at
+# WALL_PIX and upscaled 9x with nearest neighbour to the wall's pixels.
+WALL_W, WALL_H = 8640, 2448
+WALL_PIX_W, WALL_PIX_H = 960, 272
+WALL_CAM_Y = 2.9
+WALL_CAM_Z = 3.0
+WALL_HFOV = 78.0
 COL_FLOOD = (1.0, 0.70, 0.36)   # warm floodlight lamps
 BLEACHER_LENGTH = 16.0
 SEAT_SPACING = 1.1

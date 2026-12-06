@@ -1,5 +1,6 @@
 """Builds MogOff.toe: template/template.toe with its template COMP replaced
-by the exported MogOff.tox (run after tools/export.py).
+by the exported MogOff.tox, and MogOffWall.toe from MogOffWall.tox
+(run after tools/export.py).
     python3 tools/make_toe.py
 """
 import os
@@ -30,10 +31,10 @@ def ours(line):
     return line == COMP + '.n' or line.startswith(COMP + '.') or line.startswith(COMP + '/')
 
 
-def main():
+def main(stem):
     work = tempfile.mkdtemp()
     toe, toe_toc = expand(os.path.join(ROOT, 'template', 'template.toe'), work)
-    tox, tox_toc = expand(os.path.join(ROOT, 'MogOff.tox'), work)
+    tox, tox_toc = expand(os.path.join(ROOT, stem + '.tox'), work)
     shutil.rmtree(toe + '.dir/' + COMP)
     for name in os.listdir(toe + '.dir'):
         if name.startswith(COMP + '.'):
@@ -61,16 +62,17 @@ def main():
     toc[i:i] = new
     with open(toe + '.toc', 'w') as f:
         f.write('\n'.join(toc) + '\n')
-    out = os.path.join(work, 'MogOff.toe')
+    out = os.path.join(work, stem + '.toe')
     os.rename(toe + '.dir', out + '.dir')
     os.rename(toe + '.toc', out + '.toc')
     os.remove(toe)
     subprocess.run([os.path.join(BIN, 'toecollapse'), out + '.dir'], capture_output=True)
     assert os.path.isfile(out), 'toecollapse failed'
-    shutil.copy(out, os.path.join(ROOT, 'MogOff.toe'))
+    shutil.copy(out, os.path.join(ROOT, stem + '.toe'))
     shutil.rmtree(work)
-    print('wrote', os.path.join(ROOT, 'MogOff.toe'))
+    print('wrote', os.path.join(ROOT, stem + '.toe'))
 
 
 if __name__ == '__main__':
-    main()
+    for n in ('MogOff', 'MogOffWall'):
+        main(n)
