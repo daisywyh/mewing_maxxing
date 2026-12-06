@@ -93,6 +93,19 @@ def seat_rows():
     return rows
 
 
+def wall_seat_rows():
+    """Seats on the entrance wall's straight stand (side 5), facing +Z."""
+    rows = []
+    n = int(C.WALL_STAND_LENGTH / C.SEAT_SPACING)
+    for r in range(C.WALL_ROWS):
+        dist = C.BLEACHER_START + (r + 0.5) * C.BLEACHER_STEP_DEPTH
+        top = (r + 1) * C.BLEACHER_STEP_RISE
+        for k in range(n):
+            x = (k - (n - 1) / 2.0) * C.SEAT_SPACING
+            rows.append((x, C.WALL_Y + top, -dist, 0.0, 5, r))
+    return rows
+
+
 def pit_rows():
     """Ringside pit seats: (tx, ty, tz, ry), a sunken trench of spectators just
     outside the apron on all four sides, below the canvas, facing the ring. Each
@@ -315,6 +328,25 @@ def build(root):
                  rows=48, cols=48)
     flag_out(sph)
 
+    # Entrance wall world: one long straight stand under its own sky, far
+    # below the arena so no cube camera can see it (rendered by rig/cam_wall).
+    specs = []
+    for r in range(C.WALL_ROWS):
+        dist = C.BLEACHER_START + (r + 0.5) * C.BLEACHER_STEP_DEPTH
+        top = (r + 1) * C.BLEACHER_STEP_RISE
+        specs.append((0, C.WALL_Y + top / 2.0, -dist,
+                      C.WALL_STAND_LENGTH + 20.0, top, C.BLEACHER_STEP_DEPTH))
+    _boxes(geo(s, 'wall_bleachers', 800, -150, material=m_bleach), specs)
+    g = geo(s, 'wall_floor', 800, 0, material=m_floor)
+    flag_out(create(g, 'gridSOP', 'grid', 0, 0, orient='zx', sizex=120, sizey=120,
+                    rows=12, cols=12, ty=C.WALL_Y))
+    g = geo(s, 'wall_sky', 800, -300, material=m_sky)
+    sph = create(g, 'sphereSOP', 'sphere', 0, 0, type='mesh', rows=24, cols=24,
+                 radx=C.SKY_RADIUS, rady=C.SKY_RADIUS, radz=C.SKY_RADIUS)
+    xf = create(g, 'transformSOP', 'xf', 200, 0, ty=C.WALL_Y)
+    wire(sph, xf)
+    flag_out(xf)
+
     # Lights for materials that use TD's lighting (Phong/PBR)
     create(s, 'lightCOMP', 'key_light', 600, 0, lighttype='distant',
            tx=-3, ty=8, tz=-4, rx=-55, ry=-145,
@@ -328,6 +360,6 @@ def build(root):
     t.appendRow(['tx', 'ty', 'tz', 'ry', 'side', 'row'])
     # Ringside pit (pit_rows()) is off for now: it sat in front of the MOG OFF
     # banners. Re-add `+ pit_rows()` below to bring back the under-ring crowd.
-    for row in seat_rows():
+    for row in seat_rows() + wall_seat_rows():
         t.appendRow(['{:.3f}'.format(v) if isinstance(v, float) else v for v in row])
     return s

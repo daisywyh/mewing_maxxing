@@ -9,7 +9,7 @@ output/window_wall   borderless full-screen window of the wall on the Wall Monit
                      display; opened by the Open Wall Window toggle
 """
 from . import config as C
-from .util import create, setp, Expr, wire
+from .util import create, setp, Expr, wire, asset
 
 
 def geometry_pattern(root):
@@ -54,11 +54,11 @@ def build(root):
     setp(rec, record=Expr(R + '.Record'))
     wire(strip, rec)
 
-    # Entrance wall: the same stands, crowd instances and lights as the cube,
-    # without the ring, fighters, canopy or HUD.
+    # Entrance wall: an endless stand of the same crowd instances (same items,
+    # clock and bobbing as the cube), under a scrolling MOG OFF / names banner.
     wr = create(out, 'renderTOP', 'render_wall', 0, -800,
                 camera=root.op('rig/cam_wall').path,
-                geometry='{0}/crowd/* {0}/scene/arena_*'.format(root.path),
+                geometry='{0}/crowd/* {0}/scene/wall_*'.format(root.path),
                 lights='{0}/scene/key_light {0}/scene/ambient_light'.format(root.path),
                 outputresolution='custom', resolutionw=C.WALL_PIX_W, resolutionh=C.WALL_PIX_H,
                 antialias='aa1')
@@ -68,9 +68,30 @@ def build(root):
                 vec0name='uLook')
     setp(wp, vec0valuex=Expr(R + '.Colorlevels'), vec0valuey=Expr(R + '.Dither'))
     wire(wr, wp)
-    wall = create(out, 'nullTOP', 'wall', 320, -800)
-    wire(wp, wall)
-    ww = create(out, 'windowCOMP', 'window_wall', 480, -800,
+    art = create(out, 'moviefileinTOP', 'banner_art', 0, -960, file=asset('assets/ring/apron.png'))
+    hud = root.path + '/hud'
+    names = create(out, 'textTOP', 'banner_names', 0, -1040, outputresolution='custom',
+                   resolutionw=1536, resolutionh=256, font='Arial Black', italic=True,
+                   fontsizex=220, fontautosize='fitiffat', alignx='center', aligny='center',
+                   borderspace1=60, borderspace2=50, fontcolorr=1, fontcolorg=1, fontcolorb=1,
+                   fontalpha=1, bgalpha=0)
+    names.par.text.expr = ("op('{0}/txt_name_a').par.text.eval().upper() + '   VS   ' + "
+                           "op('{0}/txt_name_b').par.text.eval().upper()").format(hud)
+    ban = create(out, 'glslTOP', 'banner_wall', 160, -960,
+                 pixeldat=lib.op('wall_banner_frag').path,
+                 outputresolution='custom', resolutionw=C.WALL_W, resolutionh=C.WALL_H,
+                 vec0name='uB', vec0valuey=C.WALL_BANNER_H, vec0valuez=C.WALL_BANNER_SPEED,
+                 vec0valuew=C.WALL_BANNER_PIX)
+    ban.par.vec0valuex.expr = 'absTime.seconds'
+    wire(art, ban, 0)
+    wire(names, ban, 1)
+    ov = create(out, 'overTOP', 'over_wall', 320, -880,
+                outputresolution='custom', resolutionw=C.WALL_W, resolutionh=C.WALL_H)
+    wire(ban, ov, 0)
+    wire(wp, ov, 1)
+    wall = create(out, 'nullTOP', 'wall', 480, -880)
+    wire(ov, wall)
+    ww = create(out, 'windowCOMP', 'window_wall', 640, -880,
                 winop=wall.path, title='Mog Off entrance wall', location='specifymonitor',
                 size='fill', borders=False, dpiscaling='native', closeescape=False)
     setp(ww, monitor=Expr(R + '.Wallmonitor'))

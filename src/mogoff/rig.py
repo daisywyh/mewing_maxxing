@@ -47,7 +47,7 @@ def update(rig):
     cam = rig.op('cam_wall')
     if cam is not None:
         p = cam.par
-        p.tx, p.ty, p.tz = 0.0, C.WALL_CAM_Y, C.WALL_CAM_Z
+        p.tx, p.ty, p.tz = 0.0, C.WALL_Y + C.WALL_CAM_Y, C.WALL_CAM_Z
         p.rx, p.ry, p.rz = 0.0, 0.0, 0.0
         p.viewanglemethod = 'horzfov'
         p.fov = C.WALL_HFOV
