@@ -3,9 +3,11 @@
 // in1 face target, in2 mog target (rgb = end pos * 0.5 + 0.5, a = end size / 0.05)
 // uM: x morph 0 3D object -> 1 mog face, y grotesque, z implode, w time
 // uS: x seed, y card size, z end pitch
+// uV: x voxel stride (one voxel per stride x stride texels), y voxel grid pitch
 // out rgb = position (head space), a = dot size
 uniform vec4 uM;
 uniform vec4 uS;
+uniform vec4 uV;
 out vec4 fragColor;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -49,6 +51,14 @@ void main()
 		vec3 r = vec3(h, h2, h3) - 0.5;
 		p = mix(p + r * 0.4 * sin(im * 3.14159), r * 0.04, smoothstep(0.3, 1.0, im));
 		size *= 1.0 - 0.6 * im;
+	}
+	// chunky PS1 voxels that read on an LED wall: keep one dot in stride^2,
+	// snap it to a 3D grid and size it to the grid pitch
+	int st = max(int(uV.x), 1);
+	if (ij.x % st != 0 || ij.y % st != 0) size = 0.0;
+	else if (uV.y > 0.0) {
+		size = uV.y * 0.98 * (size > 0.0 ? 1.0 : 0.0) * (1.0 - 0.6 * im);
+		p = floor(p / uV.y + 0.5) * uV.y;
 	}
 	fragColor = vec4(p, size);
 }
