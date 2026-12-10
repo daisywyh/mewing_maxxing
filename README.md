@@ -49,6 +49,9 @@ canthal tilt, jaw thrust, rise, bow, profile, sway. One broadcast camera
 (`rig/cam_film`) cuts with the phrases; the frame is
 `custom_content/mogoff/film/out` (1920x1080).
 
+To watch it live, turn on **Film Mode** and **Open Film Window** on the Mog
+Off page (the template's `out_1` keeps showing the cube strip).
+
 1. Pulse **Render Film** on the Mog Off page. It switches realtime off,
    restarts the tournament and records `renders/mogoff_film.mov` at 25 fps
    until the ring is empty.
