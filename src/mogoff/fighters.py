@@ -13,6 +13,8 @@ Driven by optional channels in director/fighters (0..1 unless noted):
   a_morph b_morph      0 object -> 1 mewing face
   a_grot b_grot        mog exaggeration (jaw, chin, brow, hollow cheeks)
   a_implode b_implode  collapse
+  a_gry a_grx a_grz    gesture turn / nod / tilt in degrees (and b_), added to
+                       facing the opponent; the film choreography uses them
 Without them it follows director/state (a_item, a_mog, a_wins -> grotesque,
 a_vis, implode phase -> implode), and without that a built-in demo cycle.
 """
@@ -131,7 +133,15 @@ def _bind(g, chop, who):
     o = 'b' if who == 'a' else 'a'
     c = "op('{}')".format(chop)
     setp(g, ry=Expr("math.degrees(math.atan2({c}['{o}_tx'] - {c}['{w}_tx'], "
-                    "{c}['{o}_tz'] - {c}['{w}_tz']))".format(c=c, o=o, w=who)))
+                    "{c}['{o}_tz'] - {c}['{w}_tz'])) + {g}".format(
+                        c=c, o=o, w=who, g=_gest(chop, who, 'gry'))))
+    # film choreography: nod and tilt (optional channels, 0 without them)
+    setp(g, rx=Expr(_gest(chop, who, 'grx')), rz=Expr(_gest(chop, who, 'grz')))
+
+
+def _gest(chop, who, name):
+    return "(lambda c: c.eval() if c is not None else 0.0)(op('{}').chan('{}_{}'))".format(
+        chop, who, name)
 
 
 def _demo(t, who, seed):
@@ -216,5 +226,6 @@ def update(comp):
         for n in ('fighter',):
             g = comp.op(n + W)
             g.par.scale = SIZE * vis * (1.0 - im) if head else 0.0
-            g.par.rz = 540.0 * im
+            tilt = chop[who + '_grz'] if chop is not None else None
+            g.par.rz = 540.0 * im + (float(tilt.eval()) if tilt is not None else 0.0)
     comp.store('items', current)

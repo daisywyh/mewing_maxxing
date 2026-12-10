@@ -37,6 +37,30 @@ record sides to `renders/`, seed.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layout and the
 interfaces each part plugs into.
 
+## Film mode
+
+The same piece as a 16:9 film: the statues are the dancers. With **Film
+Mode** on, the director plays one finite, repeatable tournament (six statues,
+five rounds, about 2 min 50 s) and every fight is a duet in four 8-beat
+phrases: **mirror** (the same gesture at once, reflected), **canon** (one
+leads, the other repeats two beats later), **unison** (both turn out and move
+as a chorus) and **clash** (the lunges and hits). The gestures are generated:
+canthal tilt, jaw thrust, rise, bow, profile, sway. One broadcast camera
+(`rig/cam_film`) cuts with the phrases; the frame is
+`custom_content/mogoff/film/out` (1920x1080).
+
+1. Pulse **Render Film** on the Mog Off page. It switches realtime off,
+   restarts the tournament and records `renders/mogoff_film.mov` at 25 fps
+   until the ring is empty.
+2. `tools/film_export.sh` encodes it to H.264, 1920x1080, 25 fps progressive,
+   25 Mbps with AAC 48 kHz (silent unless you pass a soundtrack as the third
+   argument).
+
+`python3 tools/film_sim.py` prints the cut list and length without
+TouchDesigner. Phrase timing, gestures and shots are in
+`src/mogoff/director.py` (`GESTURES`, `FILM_PHRASES`) and `src/mogoff/film.py`
+(`shot`).
+
 ## Credits and licences
 
 The museum models are by The British Museum on Sketchfab, licensed CC BY-NC-SA 4.0 (non-commercial, ShareAlike). The converted assets and the standalone `MogOff.toe` / `MogOff.tox` that embed them carry the same licence. The ring font is Russo One (SIL OFL 1.1). Per-model attribution and the full list are in [CREDITS.md](CREDITS.md).

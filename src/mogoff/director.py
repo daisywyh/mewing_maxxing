@@ -28,9 +28,11 @@ import td
 from . import config as C
 from .util import create, setp
 
-FIGHTER_CHANS = ('a_tx', 'a_ty', 'a_tz', 'a_ry', 'b_tx', 'b_ty', 'b_tz', 'b_ry', 'shake')
+FIGHTER_CHANS = ('a_tx', 'a_ty', 'a_tz', 'a_ry', 'b_tx', 'b_ty', 'b_tz', 'b_ry', 'shake',
+                 # gesture offsets in degrees (film choreography): turn, nod, tilt
+                 'a_gry', 'a_grx', 'a_grz', 'b_gry', 'b_grx', 'b_grz')
 FIGHT_STATE = (
-    'phase_id',     # 0 title, 1 fight, 2 ko, 3 countdown, 4 implode
+    'phase_id',     # 0 title, 1 fight, 2 ko, 3 countdown, 4 implode, 5 end (film only)
     'phase_time',   # seconds since the phase started
     'phase_left',   # seconds left in the phase
     'round',        # 1, 2, 3 ... (resets with the roster)
@@ -47,7 +49,7 @@ FIGHT_STATE = (
     'a_hit', 'b_hit',    # 0..1 pulse when that corner lands a hit
     'remaining',    # items still in the roster (fighting + crowd)
 )
-PHASES = ('title', 'fight', 'ko', 'countdown', 'implode')
+PHASES = ('title', 'fight', 'ko', 'countdown', 'implode', 'end')
 
 # Default timings in seconds (live-editable on the director's Fight page).
 FIGHT = 60.0
@@ -68,6 +70,36 @@ FIGHT_SCALE = 1.2    # fight orbit (x ORBIT_RADIUS)
 CHARGE_LEN = 0.6     # seconds both heads charge out of their corners at FIGHT!
 HITSTOP = 0.1      # seconds the fight freezes on impact (~6 frames)
 STANCE_HZ = 0.95   # Tekken-style idle bounce: weight shifts side to side
+
+# Film mode (root parameter Film): one finite tournament, and every fight is a
+# duet of PHRASE_BEATS-beat phrases instead of free circling.
+#   mirror  both heads do the same gesture at once, as each other's mirror image
+#   canon   the follower repeats the leader's gestures CANON_DELAY beats later
+#   unison  both turn to the camera side and move as one chorus line
+#   clash   the original lunges and hits, on the beat
+# The other phrases end on one accent hit by their leader.
+BEAT = 0.6
+PHRASE_BEATS = 8
+CANON_DELAY = 2
+FILM_PHRASES = ('mirror', 'canon', 'unison', 'clash')
+FILM_ROSTER = 6
+END = 4.0           # seconds of empty ring after the implosion (fade out)
+SLOWMO = 0.25       # time scale right after the last hit of a round
+SLOWMO_LEN = 0.6    # real seconds the slow motion lasts
+# Gestures: peak (rise m, side m, forward m, turn deg, nod deg, tilt deg).
+GESTURES = {
+    'hold': (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    'tilt_l': (0.0, 0.0, 0.0, 0.0, 0.0, 20.0),      # canthal tilt
+    'tilt_r': (0.0, 0.0, 0.0, 0.0, 0.0, -20.0),
+    'jut': (0.0, 0.0, 0.3, 0.0, -12.0, 0.0),        # jaw thrust
+    'rise': (0.4, 0.0, 0.0, 0.0, -6.0, 0.0),        # heightmog
+    'bow': (0.0, 0.0, 0.1, 0.0, 16.0, 0.0),
+    'profile_l': (0.0, 0.0, 0.0, 70.0, 0.0, 0.0),   # show the side profile
+    'profile_r': (0.0, 0.0, 0.0, -70.0, 0.0, 0.0),
+    'sway_l': (0.0, 0.35, 0.0, 0.0, 0.0, 8.0),
+    'sway_r': (0.0, -0.35, 0.0, 0.0, 0.0, -8.0),
+}
+GESTURE_NAMES = tuple(n for n in GESTURES if n != 'hold')
 
 EXEC_TEXT = '''import mogoff.director
 def onFrameStart(frame):
@@ -196,6 +228,8 @@ def _rng(comp):
         seed = int(comp.parent().par.Seed.eval())
     except Exception:  # noqa: BLE001
         pass
+    if not seed and is_film(comp):
+        seed = 1   # the film is always repeatable
     # Seed 0 = a different show every run; any other seed replays the same show.
     return random.Random(seed) if seed else random.Random()
 
@@ -205,8 +239,29 @@ def _par(comp, name, default):
     return default if p is None else float(p.eval())
 
 
+def is_film(comp):
+    p = getattr(comp.parent().par, 'Film', None)
+    return bool(p.eval()) if p is not None else False
+
+
+def film_info(comp):
+    """What the film camera needs: phase, phrase, beat, fight-line angle."""
+    st = _states.get(comp.path)
+    if st is None:
+        return None
+    return {'phase': st['phase'], 'pt': st['pt'], 'round': st['round'],
+            'phrase': st.get('phrase', ''), 'beat': st.get('beat', 0.0),
+            'leader': st.get('leader', 0), 'line': st.get('line', FIGHT_AXIS),
+            'winner': st['winner'], 'done': st.get('done', False),
+            'last_winner': st.get('last_winner', 0),
+            'pose': st.get('pose'), 'hits': st.get('hits', 0)}
+
+
 def _new_tournament(comp, st):
-    n = max(2, min(_roster_size(), int(_par(comp, 'Rostersize', _roster_size()))))
+    n = _par(comp.parent(), 'Filmroster', FILM_ROSTER) if is_film(comp) else _par(
+        comp, 'Rostersize', _roster_size())
+    n = max(2, min(_roster_size(), int(n)))
+    st['done'] = False
     st['rng'] = st.get('rng') or _rng(comp)
     st['n'] = n
     st['status'] = ['crowd'] * n
@@ -230,7 +285,27 @@ def _start_round(comp, st, a, b):
     st['next_lunge'] = CHARGE_LEN   # first hit lands right after the charge
     st['ang'] = 0.0   # start on the diagonal so the charge runs straight
     st['spin'] = st['rng'].choice((-1.0, 1.0))
+    st['score'] = _score(st)
+    st['accent'] = None
+    st['hits'] = st.get('hits', 0)
     _set_phase(st, 0)
+
+
+def _score(st):
+    """The round's phrases: (kind, leader, gesture per beat). Round 1 runs in
+    the FILM_PHRASES order; later rounds shuffle all but the closing clash."""
+    rng = st['rng']
+    kinds = list(FILM_PHRASES[:-1])
+    if st['round'] > 1:
+        rng.shuffle(kinds)
+    score = []
+    for kind in kinds + [FILM_PHRASES[-1]]:
+        moves, last = [], None
+        for _ in range(PHRASE_BEATS):
+            last = rng.choice([g for g in GESTURE_NAMES if g != last])
+            moves.append(last)
+        score.append((kind, rng.randrange(2), moves))
+    return score
 
 
 def _base_psl(st, i):
@@ -262,8 +337,11 @@ def skip(comp):
 
 
 def _durations(comp):
-    return (_par(comp, 'Titlesecs', TITLE), _par(comp, 'Fightsecs', FIGHT),
-            _par(comp, 'Kosecs', KO), _par(comp, 'Countdownsecs', COUNTDOWN), IMPLODE)
+    fight = _par(comp, 'Fightsecs', FIGHT)
+    if is_film(comp):
+        fight = len(FILM_PHRASES) * PHRASE_BEATS * BEAT
+    return (_par(comp, 'Titlesecs', TITLE), fight,
+            _par(comp, 'Kosecs', KO), _par(comp, 'Countdownsecs', COUNTDOWN), IMPLODE, END)
 
 
 def _advance(comp, st, dur):
@@ -271,6 +349,12 @@ def _advance(comp, st, dur):
     rng = st['rng']
     pid = st['phase']
     if st['pt'] < dur[pid]:
+        return
+    if pid == 5:
+        st['done'] = True   # the film is over; hold the empty ring
+        return
+    if pid == 4 and is_film(comp):
+        _set_phase(st, 5)
         return
     if pid == 0:
         _set_phase(st, 1)
@@ -337,6 +421,7 @@ def _stance_offset(x, z, y, stance, toward, axis=FIGHT_AXIS):
 def _land_hit(st, attacker):
     rng = st['rng']
     st['freeze'] = HITSTOP
+    st['hits'] = st.get('hits', 0) + 1
     defender = 1 - attacker
     st['hit'][attacker] = 1.0
     st['psl'][defender] = max(0.5, st['psl'][defender] - rng.uniform(0.05, 0.25))
@@ -390,6 +475,103 @@ def _fight_motion(st, t, dt, dur_fight):
     by += 0.1 * off[1]
     jit = 6.0 * math.sin(t * 9.0)
     return (ax, ay, az, bx, by, bz, jit, -jit, shake)
+
+
+def _smooth(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3.0 - 2.0 * x)
+
+
+def _gesture(name, u):
+    """Gesture offsets at u (0..1 through its beat): out, hold, and back."""
+    e = _smooth(u / 0.35) * (1.0 - _smooth((u - 0.7) / 0.3))
+    return [v * e for v in GESTURES[name]]
+
+
+def _film_motion(st, dt, dur_fight):
+    """Film choreography for the fight phase. Returns the same tuple as
+    _fight_motion and leaves the heads' gesture rotations in st['gest']."""
+    rng = st['rng']
+    pt = min(st['pt'], dur_fight - 1e-4)
+    beat_f = pt / BEAT
+    pi = min(int(beat_f // PHRASE_BEATS), len(st['score']) - 1)
+    kind, leader, moves = st['score'][pi]
+    lb = beat_f - pi * PHRASE_BEATS      # beat within the phrase
+    k, u = int(lb), lb - int(lb)
+    st.update(phrase=kind, beat=lb, leader=leader)
+
+    # The pair turns slowly as a whole; the clash circles like the live fight.
+    st['ang'] += st['spin'] * dt * (ORBIT_SPEED * 0.9 if kind == 'clash' else 0.12)
+    ang = FIGHT_AXIS + st['ang']
+    st['line'] = ang
+    r = C.ORBIT_RADIUS * FIGHT_SCALE
+
+    # Hits: the leader's accent on the last beat, or every other beat of a clash.
+    lunge = st['lunge']
+    if kind == 'clash':
+        due = k % 2 == 0
+        who = None
+    else:
+        due = k == PHRASE_BEATS - 1
+        who = leader
+    if lunge is None and due and st['accent'] != (pi, k):
+        st['accent'] = (pi, k)
+        lunge = st['lunge'] = {'who': rng.randrange(2) if who is None else who, 't': 0.0,
+                               'len': BEAT * 0.9, 'hit': False,
+                               'last': pi == len(st['score']) - 1 and k >= PHRASE_BEATS - 2}
+    off = [0.0, 0.0]
+    if lunge is not None:
+        lunge['t'] += dt
+        lu = lunge['t'] / lunge['len']
+        e = math.sin(math.pi * min(1.0, lu)) ** 2
+        off[lunge['who']] = 0.85 * e
+        off[1 - lunge['who']] = -0.1 * e
+        if lu > 0.5 and not lunge['hit']:
+            lunge['hit'] = True
+            _land_hit(st, lunge['who'])
+            if lunge.get('last'):
+                st['slow'] = SLOWMO_LEN
+        if lu >= 1.0:
+            st['lunge'] = None
+
+    # Gestures for each head: [rise, side, fwd, turn, nod, tilt].
+    zero = [0.0] * 6
+    lead = _gesture(moves[k], u) if k < PHRASE_BEATS - 1 else zero
+    face_cam = 0.0
+    if kind == 'mirror':
+        # Same move at the same time, reflected in the plane between them.
+        follow = [lead[0], -lead[1], lead[2], -lead[3], lead[4], -lead[5]]
+    elif kind == 'canon':
+        j = k - CANON_DELAY
+        follow = _gesture(moves[j], u) if 0 <= j < PHRASE_BEATS - 1 - CANON_DELAY else zero
+        if k >= PHRASE_BEATS - 1 - CANON_DELAY:
+            lead = zero   # the leader waits for the echo to finish
+    elif kind == 'unison':
+        follow = list(lead)
+        # Turn out to the camera over the first beat, back before the accent.
+        face_cam = _smooth(lb) * (1.0 - _smooth(lb - (PHRASE_BEATS - 2)))
+    else:
+        lead = follow = zero
+    g = [lead, follow] if leader == 0 else [follow, lead]
+
+    ca, sa = math.cos(ang), math.sin(ang)
+    bounce = 0.08 * abs(math.sin(math.pi * beat_f))   # lands on every beat
+    pos, rot = [], []
+    for i, sgn in ((0, -1.0), (1, 1.0)):
+        rise, side, fwd, turn, nod, tilt = g[i]
+        ri = r * (1.0 - off[i])
+        # side is to the head's own left, fwd towards the opponent
+        x = sgn * ri * ca - sgn * fwd * ca - sgn * side * sa
+        z = sgn * ri * sa - sgn * fwd * sa + sgn * side * ca
+        if kind == 'unison':
+            # one chorus line: both step the same way, fwd is towards the camera
+            x = sgn * ri * ca + face_cam * (side * ca - fwd * sa)
+            z = sgn * ri * sa + face_cam * (side * sa + fwd * ca)
+        pos += [x, C.HEAD_Y + bounce + rise + 0.1 * off[i], z]
+        # A faces +line and B faces -line; the camera side is their left / right.
+        rot.append((turn + sgn * 90.0 * face_cam, nod, tilt))
+    st['gest'] = rot
+    return (pos[0], pos[1], pos[2], pos[3], pos[4], pos[5], 0.0, 0.0, max(st['hit']))
 
 
 def _corner_motion(st, t, blend=1.0, src=None):
@@ -447,8 +629,14 @@ def _implode_motion(st, t, dur):
 def update(comp):
     st = _get_state(comp)
     now = td.absTime.seconds
-    dt = max(0.0, min(0.1, now - st['last'])) * _par(comp, 'Timescale', 1.0)
+    real_dt = max(0.0, min(0.1, now - st['last']))
+    dt = real_dt * _par(comp, 'Timescale', 1.0)
     st['last'] = now
+    film = is_film(comp)
+    if st.get('slow', 0.0) > 0.0:
+        st['slow'] -= real_dt   # slow motion after the round's last hit
+        dt *= SLOWMO
+    st['gest'] = [(0.0, 0.0, 0.0), (0.0, 0.0, 0.0)]
     if st.get('freeze', 0.0) > 0.0:
         st['freeze'] -= dt   # hitstop: hold every output for a few frames
         return
@@ -475,7 +663,7 @@ def update(comp):
             x, z = _corner_pose(new_side)
             m[3 * new_side:3 * new_side + 3] = (x, C.HEAD_Y + 1.2 * (1.0 - u) ** 2, z)
     elif pid == 1:
-        m = _fight_motion(st, t, dt, dur[1])
+        m = _film_motion(st, dt, dur[1]) if film else _fight_motion(st, t, dt, dur[1])
         if st['pt'] < CHARGE_LEN:
             # Charge: accelerate from the corners into the fight.
             e = (st['pt'] / CHARGE_LEN) ** 2
@@ -504,6 +692,9 @@ def update(comp):
         m[3 * (1 - w):3 * (1 - w) + 3] = rest
         vis[1 - w] = 0.0
         mog[w] = 1.0
+    elif pid == 5:
+        m = st['pose']['a'] + st['pose']['b'] + (0.0, 0.0, 0.0)
+        vis = [0.0, 0.0]
     else:
         dur_i = dur[4]
         m = _implode_motion(st, t, dur_i)
@@ -517,11 +708,15 @@ def update(comp):
     a_ry = _face(ax, az, bx, bz) + ja
     b_ry = _face(bx, bz, ax, az) + jb
     st['pose'] = {'a': (ax, ay, az), 'b': (bx, by, bz)}
-    _write(comp.op('fighters'), (ax, ay, az, a_ry, bx, by, bz, b_ry, min(1.0, shake)))
+    if pid != 1:
+        st['phrase'] = ''
+        st['line'] = FIGHT_AXIS
+    _write(comp.op('fighters'), (ax, ay, az, a_ry, bx, by, bz, b_ry, min(1.0, shake))
+           + tuple(st['gest'][0]) + tuple(st['gest'][1]))
 
     length = dur[pid]
     left = max(0.0, length - st['pt'])
-    fight_t = {0: 0.0, 1: st['pt'], 2: dur[1], 3: dur[1], 4: dur[1]}[pid]
+    fight_t = {0: 0.0, 1: st['pt']}.get(pid, dur[1])
     fight_t = min(fight_t, dur[1])
     items = st['items']
     remaining = sum(1 for s in st['status'] if s != 'out')
@@ -563,7 +758,8 @@ def psl_tier(score):
 def _write_tables(comp, st, vals):
     t = comp.op('state_table')
     if t is not None:
-        rows = [['name', 'value'], ['phase', PHASES[st['phase']]]]
+        rows = [['name', 'value'], ['phase', PHASES[st['phase']]],
+                ['phrase', st.get('phrase', '')]]
         rows += [[n, '{:g}'.format(round(float(vals[n]), 3))] for n in FIGHT_STATE]
         rows += [['a_name', _item_name(st['items'][0])], ['b_name', _item_name(st['items'][1])],
                  ['a_tier', psl_tier(vals['a_psl'])], ['b_tier', psl_tier(vals['b_psl'])],

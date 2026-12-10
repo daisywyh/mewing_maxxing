@@ -38,6 +38,7 @@ tools/make_toe.py       writes MogOff.toe from template.toe + MogOff.tox
 ```
 custom_content/mogoff   custom pars: Rebuild, Pixelres, Snap, Colorlevels,
                         Dither, Guides, Record, Seed
+                        Film, Filmroster, Filmrecord, Renderfilm
   lib/                  shader DATs, white TOP
   scene/                ring_*, arena_* geos, key_light, ambient_light,
                         mats/, textures/, seats (table)
@@ -48,6 +49,8 @@ custom_content/mogoff   custom pars: Rebuild, Pixelres, Snap, Colorlevels,
   hud/                  out1..out4 (TOPs, 1280x1280, transparent)
   output/               render1..4, post1..4, over1..4, side1..4,
                         rec1..4, strip, window
+  film/                 render, post, frame, out (1920x1080), rec;
+                        moves rig/cam_film (film mode, see below)
   build_log             warnings/errors from the last build
 ```
 
@@ -76,7 +79,9 @@ calling a function in your module, like `rig.py` and `placeholders.py`).
 ### director (fight loop)
 
 Must create a CHOP named `fighters` inside `director/` with channels
-`a_tx a_ty a_tz a_ry b_tx b_ty b_tz b_ry shake`: world positions and yaw
+`a_tx a_ty a_tz a_ry b_tx b_ty b_tz b_ry shake` (plus the optional gesture
+channels `a_gry a_grx a_grz b_gry b_grx b_grz`: turn, nod and tilt in degrees
+on top of facing the opponent, 0 outside film mode): world positions and yaw
 of fighter A and B heads, and hit shake 0..1. The placeholder fighters read only this CHOP
 (the cameras are fixed). Defaults: heads at
 `y = config.HEAD_Y` (2.35), `ORBIT_RADIUS` (1.15) from the ring centre,
@@ -124,6 +129,32 @@ file status wins`; `id` is the row index, `name` is the csv's `name`
 (e.g. `Nefertiti Bust`; falls back to its `id`), `file` its `file` or `obj`, `status` is
 `crowd`, `fighting` or `out` (the crowd hides `out` items). `a_item` /
 `b_item` index this table.
+
+#### Film mode (root parameter `Film`)
+
+One finite tournament for the 16:9 film; the statues are the dancers. The
+roster is `Filmroster` items (6), `Seed` 0 is replaced by 1 so every render is
+the same, and after `implode` the director enters `end` (`phase_id` 5, 4 s of
+empty ring) and stops instead of resetting. The fight is a score of four
+8-beat phrases (`BEAT` 0.6 s) instead of free circling:
+
+| phrase | what the two statues do |
+| --- | --- |
+| `mirror` | the same gesture at the same time, reflected in the plane between them |
+| `canon` | the follower repeats the leader's gestures `CANON_DELAY` (2) beats later |
+| `unison` | both turn out to the same side and move as one chorus line |
+| `clash` | the live fight's lunges and hits, one every other beat |
+
+Round 1 plays them in that order; later rounds shuffle the first three. Each
+of the first three ends on one accent hit by its leader, and the round's last
+hit plays in slow motion. Gestures (`GESTURES`) are generated offsets: rise,
+side step, forward, turn, nod, tilt. `director.film_info()` gives the phase,
+phrase, beat, leader and fight-line angle to `film.py`, whose `shot()` picks
+the camera: `crane` (opening), `entrance`, `mirror` (side-on, still), `canon`
+(tracking from behind the follower), `unison` (front-on push in), `clash`
+(low ringside), `winner`, `crowd`, `implode`, `end`. `state_table` has the
+current `phrase`. `film/frame` lays HUD face 1 over the shot at full height,
+opens the film on the four cube faces as a strip, and fades out at the end.
 
 ### fighters (3D faces and morphs)
 

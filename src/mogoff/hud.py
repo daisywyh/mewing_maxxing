@@ -592,6 +592,8 @@ def _shake_cameras(comp, sx, sy):
         deg = fov / RES
         cam.par.ry = yaw + sx * deg
         cam.par.rx = -sy * deg
+    from . import film
+    film.set_shake(sx, sy)
 
 
 def update(comp):
@@ -680,6 +682,8 @@ def update(comp):
 
     rnd = random.Random(int(t * 60))
     sx, sy = (rnd.random() - 0.5) * shake, (rnd.random() - 0.5) * shake
+    from . import film
+    film_on = film.active(comp.parent())
     low = 1.0 if phase == FIGHT else 0.0
     for k in range(1, 5):
         g = comp.op('face{}'.format(k))
@@ -692,5 +696,7 @@ def update(comp):
         _set_vec(g, 4, (tier_of(s['a_psl']), tier_of(s['b_psl']), pt, low))
         _set_vec(g, 5, (move_a, move_s, move_who, move_tilt))
         xy = _project(k - 1, imp[0]) if imp is not None else None
+        if k == 1 and imp is not None and film_on:
+            xy = film.hud_point(imp[0])   # face 1 is the film's HUD
         _set_vec(g, 6, (xy[0], xy[1], imp[1], 1.0) if xy else (0.0, 0.0, 0.0, 0.0))
     _shake_cameras(comp, sx, sy)

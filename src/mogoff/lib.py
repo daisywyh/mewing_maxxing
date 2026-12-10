@@ -18,6 +18,7 @@ def build(root):
     text_dat(lib, 'ps1_post_frag', file=SHADER_DIR + '/ps1_post.frag', x=0, y=-300)
     text_dat(lib, 'strip_frag', file=SHADER_DIR + '/strip.frag', x=0, y=-450)
     text_dat(lib, 'wall_banner_frag', file=SHADER_DIR + '/wall_banner.frag', x=0, y=-600)
+    text_dat(lib, 'film_frag', file=SHADER_DIR + '/film.frag', x=0, y=-750)
     white = create(lib, 'constantTOP', 'white', 200, 0,
                    outputresolution='custom', resolutionw=4, resolutionh=4,
                    colorr=1, colorg=1, colorb=1, alpha=1)
