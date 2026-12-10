@@ -23,6 +23,10 @@ def onValueChange(par, prev):
 \t\tw = me.parent().op('output/window_wall')
 \t\tif w is not None:
 \t\t\t(w.par.winopen if par.eval() else w.par.winclose).pulse()
+\telif par.name == 'Filmwindow':
+\t\tw = me.parent().op('film/window')
+\t\tif w is not None:
+\t\t\t(w.par.winopen if par.eval() else w.par.winclose).pulse()
 \telif par.name in ('Film', 'Filmroster'):
 \t\timport mogoff.director
 \t\tmogoff.director.restart(me.parent().op('director'))
@@ -49,6 +53,7 @@ def _custom_pars(root):
     page.appendToggle('Film', label='Film Mode')[0].default = False
     p = page.appendInt('Filmroster', label='Film Roster Size')[0]
     p.default, p.normMin, p.normMax, p.min, p.clampMin = 6, 2, 12, 2, True
+    page.appendToggle('Filmwindow', label='Open Film Window')[0].default = False
     page.appendToggle('Filmrecord', label='Record Film To renders/')[0].default = False
     page.appendPulse('Renderfilm', label='Render Film (offline, 25 fps)')
     for p in root.customPars:
@@ -110,7 +115,10 @@ def build(project_comp):
 
     pe = create(root, 'parameterexecuteDAT', 'rebuild_exec', 600, 400)
     pe.text = PAREXEC_TEXT
-    setp(pe, op=root.path, pars='Rebuild Wallwindow Film Filmroster Renderfilm', onpulse=True, valuechange=True)
+    setp(pe, op=root.path, pars='Rebuild Wallwindow Film Filmwindow Filmroster Renderfilm', onpulse=True, valuechange=True)
+    if root.par.Filmwindow.eval():
+        import td
+        td.run("op(args[0]).par.winopen.pulse()", root.path + '/film/window', delayFrames=30)
     if root.par.Wallwindow.eval():
         import td
         td.run("op(args[0]).par.winopen.pulse()", root.path + '/output/window_wall', delayFrames=30)

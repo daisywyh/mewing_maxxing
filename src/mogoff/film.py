@@ -11,6 +11,7 @@ film/post         PS1 post, upscaled to 1920x1080 with nearest filtering
 film/frame        scene + HUD + the cube faces as a multiview strip + fade
 film/out          the film frame (1920x1080)
 film/rec          Movie File Out at 25 fps, driven by the Film Record parameter
+film/window       preview window of film/out, opened by the Open Film Window toggle
 
 Render Film (root pulse) renders the whole film offline: it turns Film on,
 restarts the tournament, switches realtime off so no frame is dropped,
@@ -74,6 +75,9 @@ def build(root):
     rec = create(comp, 'moviefileoutTOP', 'rec', 720, 0, file=FILM_FILE, fps=FILM_FPS)
     setp(rec, record=Expr(R + '.Filmrecord'))
     wire(out, rec)
+    # Preview window at half size; opened by the Open Film Window toggle.
+    create(comp, 'windowCOMP', 'window', 720, -150, winop=out.path, title='Mog Off film', size='custom',
+           winw=FILM_W // 2, winh=FILM_H // 2, borders=True, closeescape=True)
     ex = create(comp, 'executeDAT', 'film_update', 0, 200)
     ex.text = EXEC_TEXT
     ex.par.framestart = True
